@@ -1,0 +1,3361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Robbins 병리과외">
+<title>Robbins 병리과외 · 전문의시험 통합 학습사이트</title>
+<style>
+:root {
+ --navy: #1b365d;
+ --navy-dark: #102340;
+ --exam-red: #c81e1e;
+ --blue: #1d4ed8;
+ --blue-bg: #eff6ff;
+ --bg: #f4f6f9;
+ --card: #ffffff;
+ --ink: #111827;
+ --muted: #64748b;
+ --border: #cbd5e1;
+ --green: #16a34a;
+ --amber: #d97706;
+ --crimson: #dc2626;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif; height: 100%; overflow: hidden; }
+
+/* ==================== ACCESS CODE GATE ==================== */
+.access-gate {
+ position: fixed; inset: 0; z-index: 9999;
+ background: radial-gradient(circle at 20% 20%, #1e3a66 0%, #0b192c 70%);
+ display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.gate-card {
+ background: rgba(255,255,255,0.98); border-radius: 18px; max-width: 410px; width: 100%;
+ padding: 28px 24px 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.45); text-align: center;
+}
+.gate-badge {
+ display: inline-block; background: #f1f5f9; color: var(--navy); border: 1px solid #cbd5e1;
+ font-size: 11.5px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-bottom: 10px;
+}
+.gate-title { margin: 0 0 6px; font-size: 20px; font-weight: 800; color: var(--navy-dark); }
+.gate-sub { margin: 0 0 18px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+.gate-inp-wrap { position: relative; margin-bottom: 10px; }
+.gate-inp {
+ width: 100%; padding: 12px 44px 12px 14px; border: 1.8px solid var(--border);
+ border-radius: 10px; font-size: 15.5px; font-weight: 700; letter-spacing: 1px; outline: none;
+}
+.gate-inp:focus { border-color: var(--blue); }
+.gate-eye {
+ position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+ border: none; background: transparent; font-size: 16px; cursor: pointer; padding: 6px;
+}
+.gate-err { color: var(--crimson); font-size: 12.5px; font-weight: 700; min-height: 18px; margin-bottom: 8px; }
+.gate-btn {
+ width: 100%; background: var(--navy); color: #fff; border: none; border-radius: 10px;
+ padding: 12px; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.gate-btn:active { background: var(--blue); }
+@keyframes gateShake {
+ 0%, 100% { transform: translateX(0); }
+ 25% { transform: translateX(-8px); }
+ 75% { transform: translateX(8px); }
+}
+.shake { animation: gateShake 0.26s ease-in-out; }
+
+.app-shell { display: none; flex-direction: column; height: 100dvh; width: 100vw; }
+.app-shell.unlocked { display: flex; }
+
+/* ==================== TOPBAR & SUBBAR ==================== */
+.topbar { background: var(--navy-dark); color: #fff; padding: env(safe-area-inset-top, 0px) 14px 0 14px; flex-shrink: 0; box-shadow: 0 2px 8px rgba(0,0,0,.18); z-index: 40; }
+.topbar-row1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; flex-wrap: wrap; padding: 4px 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 15.5px; letter-spacing: -0.3px; }
+.brand-badge { background: #334155; color: #f8fafc; font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 700; border: 1px solid #475569; }
+.pack-select { background: #1e3a66; color: #fff; border: 1px solid #3b5998; border-radius: 7px; padding: 6px 10px; font-size: 13.5px; font-weight: 600; max-width: 340px; }
+.top-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.btn-top { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.22); border-radius: 7px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.btn-top:active, .btn-top.active { background: #2563eb; border-color: #60a5fa; }
+.btn-acct-on { background: rgba(22,163,74,.28); border-color: #4ade80; }
+
+.subbar { background: #fff; border-bottom: 1px solid var(--border); padding: 6px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; flex-shrink: 0; z-index: 35; }
+.nav-tabs { display: flex; gap: 4px; overflow-x: auto; }
+.tab-btn { background: transparent; border: none; padding: 7px 13px; border-radius: 8px; font-size: 13.5px; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.tab-btn.active { background: var(--navy); color: #fff; }
+
+.study-tools-bar { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.tool-divider { width: 1px; height: 18px; background: var(--border); margin: 0 3px; }
+.chip-btn {
+ border: 1.5px solid var(--border); background: #f8fafc; color: var(--ink);
+ padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+ cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+ user-select: none; -webkit-user-select: none;
+}
+.chip-btn:active { opacity: 0.85; }
+.chip-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.chip-btn.hl-btn { background: #fefce8; border-color: #fde047; color: #713f12; }
+.chip-btn.hl-btn.tool-on { background: #facc15; border-color: #ca8a04; color: #111827; box-shadow: 0 0 0 2px rgba(250,204,21,.35); }
+.chip-btn.ul-btn { background: #f8fafc; border-color: #94a3b8; text-decoration: underline; text-underline-offset: 3px; }
+.chip-btn.ul-btn.tool-on { background: #1e293b; color: #fff; border-color: #0f172a; box-shadow: 0 0 0 2px rgba(30,41,59,.25); }
+.chip-btn.mask-btn { background: #f1f5f9; color: #0f172a; border-color: #64748b; }
+.chip-btn.mask-btn.tool-on { background: #0f172a; color: #fff; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
+.chip-btn.erase-on { background: #fee2e2; color: #991b1b; border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.25); }
+
+/* ==================== MAIN LAYOUT ==================== */
+.main-area { flex: 1; overflow: hidden; position: relative; }
+.view-pane { display: none; height: 100%; width: 100%; }
+.view-pane.active { display: flex; }
+
+/* Tab 1: Split-View (Left Board + Right Paginated Reader) */
+.split-lecture { display: flex; width: 100%; height: 100%; overflow: hidden; }
+.left-board { width: 46%; min-width: 320px; background: #0f172a; color: #e2e8f0; display: flex; flex-direction: column; border-right: 2px solid #1e293b; position: relative; }
+.board-header { padding: 8px 12px; background: #1e293b; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; border-bottom: 1px solid #334155; }
+.fig-thumbs { display: flex; gap: 5px; overflow-x: auto; max-width: 100%; padding: 2px 0; }
+.fig-pill { background: #334155; color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.fig-pill.active { background: #3b82f6; color: #fff; border-color: #93c5fd; }
+.board-stage { flex: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 12px 12px 78px 12px; position: relative; }
+.fig-wrap { position: relative; display: inline-block; max-width: 100%; background: #fff; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.fig-wrap.zoomed { max-width: 175%; }
+.fig-wrap img { display: block; width: 100%; height: auto; border-radius: 8px; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+
+/* Ink Canvas sits BELOW Occlusion Layer (z-index: 4 vs z-index: 12) so existing masks always receive taps & long-presses! */
+.ink-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: auto; touch-action: pan-x pan-y; border-radius: 8px; }
+.ink-canvas.pen-lock { touch-action: none; cursor: crosshair; }
+
+.occ-layer { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+.occ-box {
+ position: absolute; pointer-events: auto; border-radius: 4px; cursor: pointer;
+ user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+ touch-action: none; transition: background-color .12s ease, border-color .12s ease;
+}
+/* Opaque (불투명) state */
+.occ-box.opaque {
+ background: #1e293b; border: 1.5px solid #475569;
+ box-shadow: 0 2px 6px rgba(0,0,0,.32);
+}
+/* Translucent (투명화 — short tap) state */
+.occ-box.translucent {
+ background: rgba(37, 99, 235, 0.14);
+ border: 1.5px dashed rgba(37, 99, 235, 0.85);
+}
+/* Edit Mode (꾹 누르기 — Move / Resize / Delete) */
+.occ-box.editing {
+ background: rgba(245, 158, 11, 0.20);
+ border: 2px solid #2563eb;
+ box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+ z-index: 25; cursor: move;
+}
+.f-handle {
+ position: absolute; width: 26px; height: 26px;
+ display: flex; align-items: center; justify-content: center;
+ touch-action: none; z-index: 30;
+}
+.f-handle::after {
+ content: ""; width: 11px; height: 11px; border-radius: 50%;
+ background: #2563eb; border: 2px solid #ffffff;
+ box-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.f-handle[data-dir="nw"] { top: -13px; left: -13px; cursor: nwse-resize; }
+.f-handle[data-dir="n"] { top: -13px; left: calc(50% - 13px); cursor: ns-resize; }
+.f-handle[data-dir="ne"] { top: -13px; right: -13px; cursor: nesw-resize; }
+.f-handle[data-dir="e"] { top: calc(50% - 13px); right: -13px; cursor: ew-resize; }
+.f-handle[data-dir="se"] { bottom: -13px; right: -13px; cursor: nwse-resize; }
+.f-handle[data-dir="s"] { bottom: -13px; left: calc(50% - 13px); cursor: ns-resize; }
+.f-handle[data-dir="sw"] { bottom: -13px; left: -13px; cursor: nesw-resize; }
+.f-handle[data-dir="w"] { top: calc(50% - 13px); left: -13px; cursor: ew-resize; }
+
+/* Monochrome Caption Box */
+.caption-box { width: 100%; margin-top: 10px; background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 11px 13px; font-size: 13px; line-height: 1.62; color: #e2e8f0; }
+.caption-box strong { color: #ffffff; font-weight: 700; }
+.caption-box.blind { cursor: pointer; text-align: center; color: #94a3b8; font-weight: 700; padding: 14px; border-style: dashed; }
+
+.html-tbl-box { width: 100%; background: #fff; color: var(--ink); border-radius: 8px; padding: 10px; margin-top: 10px; overflow-x: auto; }
+.html-tbl-box table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.html-tbl-box th { background: var(--navy); color: #fff; padding: 6px 8px; text-align: left; border: 1px solid var(--border); }
+.html-tbl-box td { padding: 6px 8px; border: 1px solid var(--border); vertical-align: top; line-height: 1.45; }
+.html-tbl-box tr:nth-child(even) td { background: #f8fafc; }
+
+/* ==================== RIGHT PAGINATED PARAGRAPH READER ==================== */
+.right-reader { flex: 1; display: flex; flex-direction: column; height: 100%; background: var(--bg); overflow: hidden; }
+.pager-bar {
+ background: #ffffff; border-bottom: 1px solid var(--border); padding: 8px 16px;
+ display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+}
+.pager-btn {
+ background: #f1f5f9; border: 1px solid var(--border); color: var(--navy-dark);
+ padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.pager-btn:disabled { opacity: 0.38; cursor: default; }
+.pager-btn:not(:disabled):active { background: #cbd5e1; }
+.pager-center { flex: 1; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.pager-select {
+ width: 100%; max-width: 420px; padding: 6px 10px; border: 1px solid var(--border);
+ border-radius: 8px; background: #f8fafc; color: var(--ink); font-size: 13px; font-weight: 700;
+}
+.pager-progress { width: 100%; max-width: 420px; height: 3px; background: #e2e8f0; border-radius: 99px; margin-top: 5px; overflow: hidden; }
+.pager-progress-bar { height: 100%; background: var(--navy); transition: width .2s ease; }
+
+.brush-banner {
+ background: #eff6ff; border-bottom: 1px solid #bfdbfe; color: #1e3a8a;
+ font-size: 12.5px; font-weight: 700; padding: 6px 16px;
+ display: none; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+}
+.brush-banner.open { display: flex; }
+
+.page-stage { flex: 1; overflow-y: auto; padding: 18px 22px 96px 22px; }
+.page-stage.touch-brush-lock, .full-scroll.touch-brush-lock { touch-action: none; }
+.page-card {
+ background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+ padding: 22px 24px; max-width: 860px; margin: 0 auto; box-shadow: 0 2px 8px rgba(15,23,42,.04);
+}
+.page-sec-tag {
+ display: inline-block; font-size: 12px; font-weight: 700; color: #475569;
+ background: #f1f5f9; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px;
+}
+.page-title { font-size: 18px; font-weight: 800; color: var(--ink); line-height: 1.38; margin: 0 0 12px 0; }
+.ref-links { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
+.ref-btn {
+ background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; border-radius: 6px;
+ padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: none;
+ display: inline-flex; align-items: center; gap: 4px;
+}
+.ref-btn:active { background: #e2e8f0; }
+
+.trans-box {
+ background: #f8fafc; border-left: 3.5px solid #64748b; border-radius: 6px;
+ padding: 12px 14px; margin-bottom: 16px; font-size: 14px; line-height: 1.72; color: #1f2937; display: none;
+}
+.trans-box.open { display: block; }
+.trans-label { font-size: 11.5px; font-weight: 800; color: #475569; margin-bottom: 5px; display: block; user-select: none; }
+
+.intro-line { font-size: 15.2px; line-height: 1.72; color: var(--ink); margin-bottom: 12px; font-weight: 500; }
+.sum-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 3.5px solid #334155; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; }
+.sum-box ul { margin: 0; padding-left: 19px; }
+.sum-box li { font-size: 14.5px; line-height: 1.68; margin: 6px 0; color: var(--ink); }
+.exp-p { font-size: 15.3px; line-height: 1.78; color: var(--ink); margin: 11px 0; word-break: keep-all; }
+
+strong.blk-b { color: inherit; font-weight: 700; }
+.exam-red { color: var(--exam-red); font-weight: 700; }
+
+/* ==================== EXAM CALLOUT & BOARD EXAM MODAL ==================== */
+.exam-point-box {
+ background: #fffafa; border: 1px solid #fecaca; border-left: 4px solid var(--exam-red);
+ border-radius: 8px; padding: 11px 14px; margin-bottom: 15px;
+}
+.exam-point-head {
+ display: flex; align-items: center; justify-content: space-between; gap: 8px;
+ flex-wrap: wrap; margin-bottom: 5px;
+}
+.exam-point-label { font-size: 12px; font-weight: 800; color: var(--exam-red); letter-spacing: -0.2px; }
+.exam-point-body { font-size: 14px; line-height: 1.65; color: var(--ink); }
+.btn-exam-q {
+ background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
+ border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 800;
+ cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+}
+.btn-exam-q:active { background: #fee2e2; }
+.fig-exam-pill {
+ width: 100%; margin-top: 9px; background: rgba(200, 30, 30, 0.18); border: 1px solid rgba(252, 165, 165, 0.45);
+ color: #fecaca; border-radius: 7px; padding: 7px 11px; font-size: 12.5px; font-weight: 800;
+ cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.fig-exam-pill:active { background: rgba(200, 30, 30, 0.32); }
+.exam-modal-card {
+ background: #f8fafc; border-radius: 16px; max-width: 780px; width: 100%;
+ max-height: 90dvh; display: flex; flex-direction: column; overflow: hidden;
+ box-shadow: 0 18px 48px rgba(0,0,0,.38);
+}
+.exam-modal-head {
+ background: var(--navy-dark); color: #fff; padding: 13px 18px;
+ display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.exam-modal-body { padding: 16px 18px 24px; overflow-y: auto; flex: 1; }
+.bq-img-wrap { margin: 10px 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; }
+.bq-img-wrap img { max-width: 100%; max-height: 420px; height: auto; border-radius: 6px; }
+.bq-concepts { margin-top: 10px; background: #fff; border: 1px solid #cbd5e1; border-radius: 7px; padding: 10px 12px; font-size: 13.5px; line-height: 1.62; color: var(--ink); }
+.bq-raw { margin-top: 8px; font-size: 12.5px; color: #475569; background: #f1f5f9; border-radius: 6px; padding: 8px 10px; }
+
+/* ==================== USER TEXT ANNOTATIONS (HL / UL / MASK + EDIT HANDLES) ==================== */
+body.brush-pan-y .page-stage, body.brush-pan-y .full-scroll { touch-action: pan-y; }
+body.brush-dragging [data-ann-block] { -webkit-user-select: none; user-select: none; }
+.u-ann {
+ position: relative; -webkit-touch-callout: none;
+ box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.u-ann.u-hl { background-color: #fef08a !important; border-radius: 2px; padding: 1px 0; }
+.u-ann.u-ul {
+ text-decoration: underline !important; text-decoration-color: #1d4ed8 !important;
+ text-decoration-thickness: 2.2px !important; text-underline-offset: 3px !important;
+ border-bottom: 1.8px solid #1d4ed8;
+}
+
+/* Opaque Text Mask (불투명) */
+.u-ann.u-mask {
+ border-radius: 4px; padding: 1px 3px; cursor: pointer;
+ user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+ transition: background-color .12s ease, color .12s ease;
+}
+.u-ann.u-mask.mask-left { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 0; }
+.u-ann.u-mask.mask-mid { border-radius: 0; padding-left: 0; padding-right: 0; }
+.u-ann.u-mask.mask-right { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-left: 0; }
+.u-ann.u-mask.opaque {
+ background-color: #1e293b !important; color: transparent !important;
+ -webkit-text-fill-color: transparent !important;
+ text-decoration: none !important; border-bottom: none !important;
+}
+.u-ann.u-mask.opaque * {
+ color: transparent !important; -webkit-text-fill-color: transparent !important;
+ text-decoration: none !important; border-bottom: none !important;
+}
+
+/* Translucent Text Mask (투명화 — short tap) */
+.u-ann.u-mask.translucent {
+ background-color: rgba(37, 99, 235, 0.16) !important;
+ color: inherit !important; -webkit-text-fill-color: inherit !important;
+ border-bottom: 1.5px dashed rgba(37, 99, 235, 0.9) !important;
+}
+
+/* Editing Text Annotation (꾹 누르기 — Move / Resize / Delete) */
+.u-ann.editing-ann {
+ background: rgba(245, 158, 11, 0.24) !important;
+ color: var(--ink) !important; -webkit-text-fill-color: var(--ink) !important;
+ outline: 2px solid #2563eb;
+ border-radius: 3px;
+ cursor: move;
+ user-select: none; -webkit-user-select: none;
+ touch-action: none;
+}
+.u-ann.editing-ann * { color: inherit !important; -webkit-text-fill-color: inherit !important; }
+
+/* Zero-textContent Inline Resize Handles for Text Annotations */
+.t-handle {
+ display: inline-block; width: 0; height: 1.15em; position: relative;
+ vertical-align: text-bottom; touch-action: none; user-select: none; z-index: 20;
+}
+.t-handle::after {
+ content: ""; position: absolute; top: -3px; bottom: -3px; width: 2.5px;
+ background: #2563eb; border-radius: 2px; pointer-events: none;
+}
+.t-handle::before {
+ content: ""; position: absolute; width: 13px; height: 13px; border-radius: 50%;
+ background: #2563eb; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35);
+ pointer-events: none;
+}
+.t-handle.left::after { left: -2px; }
+.t-handle.left::before { left: -7px; top: -11px; }
+.t-handle.right::after { right: -2px; }
+.t-handle.right::before { right: -7px; bottom: -11px; }
+.t-handle-hit {
+ position: absolute; top: -14px; bottom: -14px; left: -14px; right: -14px;
+ cursor: ew-resize; touch-action: none;
+}
+
+body.erase-cursor .u-ann { cursor: pointer; outline: 1px dashed #ef4444; }
+
+/* Live Pencil Brush Preview Overlay */
+.live-brush-layer { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
+.live-brush-rect { position: fixed; pointer-events: none; border-radius: 3px; }
+
+.page-footer-nav {
+ display: flex; justify-content: space-between; align-items: center; gap: 10px;
+ margin-top: 22px; padding-top: 14px; border-top: 1px solid #e2e8f0;
+}
+.memo-area { margin-top: 14px; border-top: 1px dashed #cbd5e1; padding-top: 10px; }
+.memo-note { background: #fffbeb; border: 1px solid #fde68a; border-radius: 7px; padding: 9px 12px; font-size: 13.5px; line-height: 1.6; color: #78350f; white-space: pre-wrap; }
+
+/* Floating Native Text Selection Toolbar */
+.sel-toolbar {
+ position: fixed; z-index: 95; background: #0f172a; color: #fff; padding: 5px 8px;
+ border-radius: 999px; display: none; align-items: center; gap: 5px;
+ box-shadow: 0 6px 20px rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.18);
+ user-select: none; -webkit-user-select: none;
+}
+.sel-toolbar button {
+ border: none; border-radius: 999px; padding: 6px 11px; font-size: 12px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+
+/* Unified Floating Long-Press Edit Bar (for BOTH Figure Masks & Text Masks/Annotations) */
+.floating-edit-bar {
+ position: fixed; z-index: 98; background: #0f172a; color: #fff; padding: 6px 10px;
+ border-radius: 999px; display: none; align-items: center; gap: 5px;
+ box-shadow: 0 8px 24px rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.2);
+ user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.floating-edit-bar button {
+ border: none; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 800;
+ cursor: pointer; white-space: nowrap; background: #334155; color: #fff;
+}
+.floating-edit-bar button:active { transform: scale(0.96); }
+.floating-edit-bar .btn-del { background: #dc2626; color: #fff; }
+.floating-edit-bar .btn-done { background: #2563eb; color: #fff; }
+
+/* Tab 2 & Tab 3 */
+.full-scroll { flex: 1; overflow-y: auto; padding: 18px 22px 100px 22px; width: 100%; }
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-top: 12px; }
+.pcard { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 15px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+.pcard h4 { margin: 0 0 8px 0; color: var(--ink); font-size: 15.5px; font-weight: 800; }
+.pcard .meta-row { font-size: 13.8px; line-height: 1.62; margin: 6px 0; color: var(--ink); }
+
+.ddx-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; margin-top: 10px; font-size: 13.8px; }
+.ddx-table th { background: var(--navy); color: #fff; padding: 9px 11px; text-align: left; border: 1px solid var(--border); }
+.ddx-table td { padding: 9px 11px; border: 1px solid var(--border); vertical-align: top; line-height: 1.58; color: var(--ink); }
+.ddx-table td:first-child { font-weight: 700; background: #f8fafc; width: 155px; }
+
+.qcard { background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; max-width: 900px; margin-left: auto; margin-right: auto; }
+.q-stem { font-size: 15.5px; font-weight: 800; line-height: 1.62; color: var(--ink); margin-bottom: 12px; }
+.q-opt { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 7px; cursor: pointer; font-size: 14.5px; line-height: 1.55; background: #fff; color: var(--ink); }
+.q-opt.picked { border-color: var(--blue); background: var(--blue-bg); font-weight: 700; }
+.q-opt.correct { border-color: var(--green); background: #dcfce7; font-weight: 800; }
+.q-opt.wrong { border-color: var(--crimson); background: #fee2e2; }
+.src-badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #e2e8f0; color: #334155; margin-left: 6px; }
+.q-exp { margin-top: 12px; background: #f8fafc; border-left: 4px solid var(--navy); padding: 12px 14px; border-radius: 7px; font-size: 14.2px; line-height: 1.68; color: var(--ink); }
+
+/* Floating Apple Pencil Dock (Left Figure Board Tools) */
+.pencil-dock {
+ position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); left: 23%; transform: translateX(-50%);
+ background: rgba(15,23,42,.93); backdrop-filter: blur(10px); color: #fff; padding: 5px 11px;
+ border-radius: 999px; display: flex; align-items: center; gap: 5px;
+ box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 60; border: 1px solid rgba(255,255,255,.16);
+}
+.p-tool { background: transparent; border: none; color: #cbd5e1; padding: 6px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.p-tool.active { background: #3b82f6; color: #fff; }
+.p-tool.occ-active { background: #f59e0b; color: #111827; }
+
+/* Account Modal */
+.modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px; }
+.modal-bg.open { display: flex; }
+.modal-card { background: #fff; border-radius: 16px; max-width: 550px; width: 100%; max-height: 90dvh; overflow-y: auto; padding: 20px; box-shadow: 0 12px 36px rgba(0,0,0,.28); }
+.inp { width: 100%; padding: 10px 12px; margin: 4px 0 11px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; }
+.modal-top-tabs { display: flex; border-bottom: 2px solid #e2e8f0; margin-bottom: 14px; gap: 4px; }
+.m-top-tab { flex: 1; padding: 10px; background: transparent; border: none; border-bottom: 3px solid transparent; font-weight: 800; font-size: 13.8px; color: var(--muted); cursor: pointer; margin-bottom: -2px; }
+.m-top-tab.active { color: var(--navy); border-bottom-color: var(--blue); }
+.auth-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.auth-tab { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; font-weight: 800; font-size: 13px; cursor: pointer; }
+.auth-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+.stat-cell { background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px 12px; font-size: 12.5px; color: #475569; }
+.stat-cell b { display: block; font-size: 18px; color: var(--navy-dark); margin-top: 2px; }
+.toast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; z-index: 120; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+@media (max-width: 900px) {
+ .split-lecture { flex-direction: column; }
+ .left-board { width: 100%; height: 38%; min-width: 0; border-right: none; border-bottom: 2px solid #1e293b; }
+ .right-reader { height: 62%; }
+ .pencil-dock { left: 50%; }
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== 1. ACCESS CODE LOCK GATE ==================== -->
+<div class="access-gate" id="accessGate">
+ <div class="gate-card" id="gateCard">
+ <span class="gate-badge">🔒 RESTRICTED ACCESS · 병리과 전용</span>
+ <h2 class="gate-title">Robbins 11e 병리과외 학습사이트</h2>
+ <p class="gate-sub">허가된 사용자 전용 학습 공간입니다.<br>접속 코드를 입력하면 강의실이 열립니다.</p>
+ <div class="gate-inp-wrap">
+ <input id="gateCodeInput" class="gate-inp" type="password" placeholder="접속 코드 입력" autocomplete="off"
+ onkeydown="if(event.key==='Enter')verifyGateCode()">
+ <button type="button" class="gate-eye" onclick="toggleGateEye()" title="코드 표시 전환">👁</button>
+ </div>
+ <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:12.5px;color:#475569;margin-bottom:10px;cursor:pointer;">
+ <input type="checkbox" id="gateRemember" checked> 이 기기에서 접속 유지 (공용 PC에서는 해제)
+ </label>
+ <div class="gate-err" id="gateErr"></div>
+ <button class="gate-btn" onclick="verifyGateCode()">입장하기</button>
+ </div>
+</div>
+
+<!-- ==================== 2. MAIN APPLICATION SHELL ==================== -->
+<div class="app-shell" id="appShell">
+ <header class="topbar">
+ <div class="topbar-row1">
+ <div class="brand">
+ <span class="brand-badge">ROBBINS 11E</span>
+ <span>병리전문의 과외 학습실</span>
+ <select id="packSelect" class="pack-select" onchange="selectPack(this.value, 0, true)"></select>
+ </div>
+ <div class="top-actions">
+ <a class="btn-top" href="https://hany0101.github.io/pathology-cbt/" target="_blank" rel="noopener" style="text-decoration:none;background:rgba(37,99,235,.28);border-color:#60a5fa;">🎯 기출 CBT 사이트 ↗</a>
+ <button class="btn-top" id="btnGlobalTrans" onclick="toggleGlobalTrans()">📖 국문 직역 상시열기</button>
+ <button class="btn-top" onclick="syncFromDrive(false)">🔄 새 단원 불러오기</button>
+ <button class="btn-top" onclick="document.getElementById('localJsonInput').click()">📂 JSON 열기</button>
+ <input type="file" id="localJsonInput" accept=".json" multiple style="display:none" onchange="loadLocalFiles(this.files)">
+ <button class="btn-top" id="btnAcctTop" onclick="openAccountModal()">👤 로그인 / 회원가입</button>
+ <button class="btn-top" onclick="lockSiteNow()" title="사이트 화면 잠그기">🔒</button>
+ </div>
+ </div>
+ </header>
+
+ <div class="subbar">
+ <nav class="nav-tabs">
+ <button class="tab-btn active" data-tab="lecture" onclick="switchTab('lecture')">① 문단별 해설</button>
+ <button class="tab-btn" data-tab="summary" onclick="switchTab('summary')">② 핵심 요약 정리</button>
+ <button class="tab-btn" data-tab="cbt" onclick="switchTab('cbt')">③ 5지선다 예상문제</button>
+ </nav>
+ <div class="study-tools-bar">
+ <button class="chip-btn active" id="btnAllOpaque" onclick="setAllMasksOpaque()" title="모든 가림막을 불투명하게 닫기">🔒 전체 가리기</button>
+ <button class="chip-btn" id="btnAllTranslucent" onclick="setAllMasksTranslucent()" title="모든 가림막을 반투명하게 비춰보기">👁 전체 투명화</button>
+ <span class="tool-divider"></span>
+ <span style="font-size:11.5px;color:var(--muted);font-weight:700;">본문 도구:</span>
+ <button class="chip-btn hl-btn" id="btnToolHl" ontouchstart="preserveSelOnToolTouch(event)" onpointerdown="onTopTextToolTap(event, 'hl')">🖍 형광펜</button>
+ <button class="chip-btn ul-btn" id="btnToolUl" ontouchstart="preserveSelOnToolTouch(event)" onpointerdown="onTopTextToolTap(event, 'ul')">＿ 밑줄</button>
+ <button class="chip-btn mask-btn" id="btnToolMask" ontouchstart="preserveSelOnToolTouch(event)" onpointerdown="onTopTextToolTap(event, 'mask')">⬛ 가림막</button>
+ <button class="chip-btn" id="btnTextEraser" ontouchstart="preserveSelOnToolTouch(event)" onpointerdown="onTopTextToolTap(event, 'eraser')">🧽 지우개</button>
+ <button class="chip-btn" id="btnTouchBrush" style="display:none;" onclick="toggleTouchTextBrush()">👆 손가락칠하기 OFF</button>
+ </div>
+ </div>
+
+ <main class="main-area">
+ <!-- TAB 1: SPLIT-VIEW PAGINATED LECTURE -->
+ <section class="view-pane active" id="pane-lecture">
+ <div class="split-lecture">
+ <aside class="left-board">
+ <div class="board-header">
+ <div class="fig-thumbs" id="figThumbs"></div>
+ <div style="display:flex;gap:5px;align-items:center;">
+ <button class="fig-pill" id="btnBlindCap" onclick="toggleBlindCaption()">👁 주석 표시중</button>
+ <button class="fig-pill" onclick="toggleZoomFig()">🔍 확대/맞춤</button>
+ </div>
+ </div>
+ <div class="board-stage" id="boardStage" onscroll="positionFloatingEditBar()">
+ <div class="fig-wrap" id="figWrap">
+ <img id="activeFigImg" alt="교재 도판" src="" onload="resizeInkCanvas()">
+ <canvas class="ink-canvas" id="figInkCanvas"></canvas>
+ <div class="occ-layer" id="occLayer"></div>
+ </div>
+ <div id="figExamBar" style="width:100%;display:none;"></div>
+ <div id="htmlTableContainer" class="html-tbl-box" style="display:none;"></div>
+ <div id="figCaptionBox" class="caption-box" onclick="handleCaptionClick()">도판이 연결된 문단을 선택하세요.</div>
+ </div>
+ </aside>
+
+ <div class="right-reader">
+ <div class="pager-bar">
+ <button class="pager-btn" id="btnPrevTop" onclick="stepPage(-1)">◀ 이전 문단</button>
+ <div class="pager-center">
+ <select id="pageJumpSelect" class="pager-select" onchange="goToPage(Number(this.value), true)"></select>
+ <div class="pager-progress"><div class="pager-progress-bar" id="pagerProgBar" style="width:0%"></div></div>
+ </div>
+ <button class="pager-btn" id="btnNextTop" onclick="stepPage(1)">다음 문단 ▶</button>
+ </div>
+ <div class="brush-banner" id="brushBanner">
+ <span id="brushBannerText">🖍 형광펜 모드 켜짐 — 애플펜슬로 본문 글자 위를 쓱 그어 주세요.</span>
+ <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+ <button class="chip-btn" id="btnBannerTouch" style="padding:3px 9px;" onclick="toggleTouchTextBrush()">👆 손가락 드래그: OFF</button>
+ <button class="chip-btn" style="padding:3px 9px;" onclick="clearCurrentPageTextAnnotations()">🗑 현 페이지 표시초기화</button>
+ <button class="chip-btn" style="padding:3px 9px;" onclick="setTextBrushTool(null)">✕ 도구 끄기</button>
+ </div>
+ </div>
+ <div class="page-stage" id="pageStage" onscroll="positionFloatingEditBar()"></div>
+ </div>
+ </div>
+ </section>
+
+ <!-- TAB 2: SUMMARY & COMPARISON TABLES -->
+ <section class="view-pane" id="pane-summary"><div class="full-scroll" id="summaryScroll" onscroll="positionFloatingEditBar()"></div></section>
+
+ <!-- TAB 3: 5-CHOICE BOARD CBT -->
+ <section class="view-pane" id="pane-cbt"><div class="full-scroll" id="cbtScroll"></div></section>
+ </main>
+
+ <!-- Apple Pencil Dock for Left Figure Board -->
+ <div class="pencil-dock" id="pencilDock">
+ <span style="font-size:11.5px;color:#94a3b8;font-weight:700;padding-left:4px;">도판 Pencil</span>
+ <button class="p-tool occ-active" data-ptool="occlude" onclick="setPencilTool('occlude')">⬛ 가림막 그리기</button>
+ <button class="p-tool" data-ptool="pen" onclick="setPencilTool('pen')">🖊 펜</button>
+ <button class="p-tool" data-ptool="hl" onclick="setPencilTool('hl')">🖍 형광펜</button>
+ <button class="p-tool" data-ptool="eraser" onclick="setPencilTool('eraser')">🧽 필기지우개</button>
+ <button class="p-tool" id="btnTouchDraw" onclick="toggleTouchDraw()">👆 손가락그리기 OFF</button>
+ <button class="p-tool" onclick="clearCurrentInk()">🗑 도판초기화</button>
+ </div>
+</div>
+
+<!-- Live Pencil Brush Preview Overlay -->
+<div class="live-brush-layer" id="liveBrushLayer"></div>
+
+<!-- Floating Text Selection Action Bar -->
+<div class="sel-toolbar" id="selToolbar" ontouchstart="event.preventDefault()">
+ <button style="background:#fef08a;color:#713f12;" onpointerdown="onFloatingSelApply(event, 'hl')">🖍 형광펜</button>
+ <button style="background:#f8fafc;color:#0f172a;text-decoration:underline;" onpointerdown="onFloatingSelApply(event, 'ul')">＿ 밑줄</button>
+ <button style="background:#3b82f6;color:#fff;" onpointerdown="onFloatingSelApply(event, 'mask')">⬛ 가림막</button>
+ <button style="background:#475569;color:#fff;" onpointerdown="onFloatingSelClear(event)">⌫ 지움</button>
+</div>
+
+<!-- Unified Floating Edit Bar (Appears on Long-Press of ANY Figure Mask or Text Mask/Annotation) -->
+<div class="floating-edit-bar" id="floatingEditBar" onpointerdown="event.stopPropagation()"></div>
+
+<!-- ==================== RELATED PAST BOARD EXAM QUESTION POPUP MODAL ==================== -->
+<div class="modal-bg" id="boardExamModal" onclick="if(event.target===this)closeBoardExamModal()">
+ <div class="exam-modal-card">
+ <div class="exam-modal-head">
+ <div style="font-size:15.5px;font-weight:800;" id="boardExamModalTitle">🎯 관련 전문의시험 실제 기출문제</div>
+ <div style="display:flex;gap:6px;align-items:center;">
+ <a class="btn-top" href="https://hany0101.github.io/pathology-cbt/" target="_blank" rel="noopener" style="text-decoration:none;background:#2563eb;border-color:#60a5fa;">🔗 기출 CBT 사이트에서 더 풀기 ↗</a>
+ <button class="btn-top" onclick="closeBoardExamModal()">✕ 닫기</button>
+ </div>
+ </div>
+ <div class="exam-modal-body" id="boardExamModalBody"></div>
+ </div>
+</div>
+
+<!-- ==================== CBT-SHARED ACCOUNT & SYNC MODAL ==================== -->
+<div class="modal-bg" id="settingsModal">
+ <div class="modal-card">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+ <h3 style="margin:0;color:var(--navy);">👤 계정 관리 · CBT 통합 동기화</h3>
+ <button class="chip-btn" onclick="closeSettings()">✕ 닫기</button>
+ </div>
+
+ <div class="modal-top-tabs">
+ <button class="m-top-tab active" id="mTabMyAcct" onclick="switchAccountModalTab('my')">내 계정 · 동기화</button>
+ <button class="m-top-tab" id="mTabSwitch" onclick="switchAccountModalTab('switch')">로그인 · 다른 계정 전환</button>
+ </div>
+
+ <div id="paneMyAcct">
+ <div id="loggedInPanel" style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:12px;padding:14px;margin-bottom:14px;">
+ <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+ <div>
+ <span style="display:inline-block;background:#dcfce7;color:#166534;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;margin-bottom:4px;">🔗 병리전문의 CBT 사이트 공용 계정</span>
+ <div style="font-size:16px;font-weight:800;color:#14532d;" id="acctLabel"></div>
+ <div style="font-size:12px;color:#166534;margin-top:4px;" id="acctLastPos"></div>
+ </div>
+ <div style="display:flex;gap:6px;">
+ <button class="btn-top" style="background:#16a34a;" onclick="pushCloudProgress(true)">☁️ 지금 동기화</button>
+ <button class="btn-top" style="background:#64748b;" onclick="logoutAccount()">로그아웃</button>
+ </div>
+ </div>
+ <div class="stat-grid" id="acctStatGrid"></div>
+ </div>
+
+ <div id="guestNoticePanel" style="background:#fffbeb;border:1px solid #fde68a;border-radius:11px;padding:14px;margin-bottom:14px;display:none;">
+ <div style="font-weight:800;color:#92400e;margin-bottom:4px;">현재 비로그인(로컬 학습) 상태입니다</div>
+ <div style="font-size:13px;color:#78350f;line-height:1.55;margin-bottom:10px;">
+ 기존 <b>병리전문의 기출 CBT 사이트</b> 계정으로 로그인하면 마지막으로 읽던 페이지 위치, 직접 만든 도판·본문 가림막, 형광펜·밑줄, 오답노트가 모든 기기에 자동 연동됩니다.
+ </div>
+ <button class="btn-top" style="background:var(--blue);" onclick="switchAccountModalTab('switch')">🔑 로그인 / 새 계정 가입하러 가기</button>
+ </div>
+ </div>
+
+ <div id="paneSwitchAcct" style="display:none;">
+ <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;padding:10px 12px;font-size:12.5px;color:#1e40af;line-height:1.5;margin-bottom:12px;">
+ 💡 <b>CBT 사이트 계정 100% 공유:</b> 기출 CBT 사이트 계정이 있다면 별도 가입 없이 그대로 로그인하세요.
+ </div>
+ <div class="auth-tabs">
+ <button class="auth-tab active" id="tabLogin" onclick="setAuthMode('login')">기존 계정 로그인</button>
+ <button class="auth-tab" id="tabRegister" onclick="setAuthMode('register')">새 계정 회원가입</button>
+ </div>
+ <label style="font-size:12px;font-weight:700;">아이디 (2자 이상)</label>
+ <input id="authUserId" class="inp" type="text" placeholder="CBT 사이트 아이디 입력 (예: hany0101)" autocomplete="username">
+ <label style="font-size:12px;font-weight:700;">비밀번호</label>
+ <input id="authPw" class="inp" type="password" placeholder="비밀번호 입력" autocomplete="current-password"
+ onkeydown="if(event.key==='Enter')submitAuth()">
+ <div id="nickWrap" style="display:none;">
+ <label style="font-size:12px;font-weight:700;">닉네임</label>
+ <input id="authNick" class="inp" type="text" placeholder="화면에 표시할 이름"
+ onkeydown="if(event.key==='Enter')submitAuth()">
+ </div>
+ <button class="btn-top" style="background:var(--navy);width:100%;justify-content:center;padding:10px;font-size:14px;" id="btnSubmitAuth" onclick="submitAuth()">🔑 로그인하고 읽던 위치 불러오기</button>
+ </div>
+
+ <div style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:12px;margin-top:14px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+ <span style="font-size:12px;color:var(--muted);font-weight:700;">파일 백업으로 기기 간 이동</span>
+ <div style="display:flex;gap:6px;">
+ <button class="chip-btn" onclick="exportProgressJson()">📥 학습기록 JSON 내보내기</button>
+ <button class="chip-btn" onclick="document.getElementById('progFileInput').click()">📤 학습기록 JSON 불러오기</button>
+ <input type="file" id="progFileInput" accept=".json" style="display:none" onchange="importProgressJson(this.files[0])">
+ </div>
+ </div>
+ <details style="border-top:1px dashed var(--border);padding-top:8px;">
+ <summary style="font-size:12px;font-weight:800;color:var(--navy);cursor:pointer;display:flex;align-items:center;gap:6px;">
+ <span>⚙️ 클라우드 동기화 서버 설정</span>
+ <span style="background:#dcfce7;color:#166534;padding:1px 7px;border-radius:999px;font-size:11px;">✅ 기본 서버 내장됨</span>
+ </summary>
+ <div style="margin-top:8px;">
+ <input id="inputApiUrl" class="inp" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button class="btn-top" style="background:var(--navy);" onclick="saveApiUrlAndTest()">💾 서버 주소 저장 & 동기화</button>
+ <button class="btn-top" style="background:#475569;" onclick="pingServer()">🔌 연결 테스트</button>
+ <button class="btn-top" style="background:#64748b;" onclick="resetDefaultApiUrl()">↺ 기본 서버로 복원</button>
+ </div>
+ </div>
+ </details>
+ </div>
+ </div>
+</div>
+
+<div class="toast" id="toastMsg"></div>
+
+<script>
+const DEFAULT_SYNC_API_URL = "https://script.google.com/macros/s/AKfycbx1tftsEbakcByBhCIp9NS8wa7iL_l9JiAK9Yc9R_ie3ysZktnzPHGulo1UM3vfgns/exec";
+
+const GATE_SALT = "ROBBINS_SMC_GATE_2026:";
+const GATE_VERIFIER_HASH = "2726af3ea167dce95a2f479228f03247c9c304c6f2a622962c8042e98ad1ca56";
+const LS_GATE_TOKEN = "robbins_gate_token_v3";
+
+const CBT_SITE_URL = 'https://hany0101.github.io/pathology-cbt/';
+const LS_PACKS = 'robbins_packs_v6';
+const LS_PROG = 'robbins_progress_v4';
+const LS_CFG = 'robbins_config_v4';
+const LS_USER = 'robbins_user_v3';
+
+// ==================== PURE-JS FIPS 180-4 SHA-256 ====================
+function sha256PureJs(asciiBytes) {
+ const K = [
+ 0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+ 0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+ 0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+ 0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+ 0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+ 0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+ 0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+ 0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+ ];
+ const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+ const l = asciiBytes.length;
+ const bitLenHi = Math.floor((l * 8) / 0x100000000);
+ const bitLenLo = (l * 8) >>> 0;
+ const padLen = ((l + 9 + 63) >> 6) << 6;
+ const buf = new Uint8Array(padLen);
+ buf.set(asciiBytes);
+ buf[l] = 0x80;
+ const dv = new DataView(buf.buffer);
+ dv.setUint32(padLen - 8, bitLenHi, false);
+ dv.setUint32(padLen - 4, bitLenLo, false);
+ const W = new Int32Array(64);
+ const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+ for (let off = 0; off < padLen; off += 64) {
+ for (let i = 0; i < 16; i++) W[i] = dv.getInt32(off + i * 4, false);
+ for (let i = 16; i < 64; i++) {
+ const s0 = rotr(W[i-15], 7) ^ rotr(W[i-15], 18) ^ (W[i-15] >>> 3);
+ const s1 = rotr(W[i-2], 17) ^ rotr(W[i-2], 19) ^ (W[i-2] >>> 10);
+ W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+ }
+ let [a,b,c,d,e,f,g,h] = H;
+ for (let i = 0; i < 64; i++) {
+ const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+ const ch = (e & f) ^ ((~e) & g);
+ const t1 = (h + S1 + ch + K[i] + W[i]) | 0;
+ const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+ const maj = (a & b) ^ (a & c) ^ (b & c);
+ const t2 = (S0 + maj) | 0;
+ h = g; g = f; f = e; e = (d + t1) | 0;
+ d = c; c = b; b = a; a = (t1 + t2) | 0;
+ }
+ H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
+ H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
+ }
+ return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
+}
+function sha256HexSync(str) {
+ return sha256PureJs(new TextEncoder().encode(String(str || '')));
+}
+
+// ==================== ACCESS GATE ====================
+function checkSavedGate() {
+ try {
+ const saved = localStorage.getItem(LS_GATE_TOKEN) || sessionStorage.getItem(LS_GATE_TOKEN);
+ if (saved === GATE_VERIFIER_HASH) { unlockGateUi(); return true; }
+ } catch (_) {}
+ return false;
+}
+function unlockGateUi() {
+ document.getElementById('accessGate').style.display = 'none';
+ document.getElementById('appShell').classList.add('unlocked');
+}
+function verifyGateCode() {
+ const inp = document.getElementById('gateCodeInput');
+ const digest = sha256HexSync(GATE_SALT + (inp.value || '').trim());
+ if (digest === GATE_VERIFIER_HASH) {
+ document.getElementById('gateErr').textContent = '';
+ try {
+ if (document.getElementById('gateRemember').checked) localStorage.setItem(LS_GATE_TOKEN, digest);
+ else sessionStorage.setItem(LS_GATE_TOKEN, digest);
+ } catch (_) {}
+ inp.value = '';
+ unlockGateUi();
+ bootAppAfterUnlock();
+ } else {
+ document.getElementById('gateErr').textContent = '접속 코드가 일치하지 않습니다.';
+ const card = document.getElementById('gateCard');
+ card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+ inp.select();
+ }
+}
+function toggleGateEye() {
+ const inp = document.getElementById('gateCodeInput');
+ inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function lockSiteNow() {
+ try { localStorage.removeItem(LS_GATE_TOKEN); sessionStorage.removeItem(LS_GATE_TOKEN); } catch (_) {}
+ document.getElementById('appShell').classList.remove('unlocked');
+ document.getElementById('accessGate').style.display = 'flex';
+ document.getElementById('gateCodeInput').focus();
+}
+
+// ==================== APP STATE ====================
+let state = {
+ booted: false,
+ packs: [],
+ activePackId: null,
+ activePageIndex: 0,
+ activeFigId: null,
+ globalTrans: false,
+ cardTransOpen: false,
+ blindCaption: false,
+ captionPeeked: false,
+ figZoomed: false,
+ translucentIds: {}, // 'fo:<id>' or 'tm:<id>' -> true (translucent see-through state)
+ editingFigOccId: null,
+ editingTextAnn: null, // { blockKey, annId }
+ textBrushTool: null, // null | 'hl' | 'ul' | 'mask' | 'eraser'
+ allowTouchBrush: false,
+ pencilTool: 'occlude', // 'occlude' | 'pen' | 'hl' | 'eraser'
+ allowTouchDraw: false,
+ cbtMode: 'study',
+ cbtFilter: 'all',
+ cbtExamSubmitted: false,
+ cbtPicks: {},
+ boardModalPicks: {},
+ boardModalSubmitted: {},
+ boardModalQids: [],
+ ddxSelected: [],
+ authMode: 'login'
+};
+
+let progress = {
+ customOcclusions: {}, // figId -> [{id, x, y, w, h}]
+ inkStrokes: {}, // 'fig:'+figId -> [{tool, pts}]
+ textAnnotations: {}, // blockKey -> [{id, start, end, type:'hl'|'ul'|'mask'}]
+ lastPosition: null, // {packId, cardId, pageIndex, updatedAt}
+ memos: {}, // cardId -> string
+ wrongNotes: {}, // qid -> count
+ bookmarks: {} // qid -> true
+};
+
+let config = { apiUrl: DEFAULT_SYNC_API_URL };
+let currentUser = null;
+let legacyCbtSnapshot = null;
+let serverIsUnifiedV3 = true;
+let autoSyncTimer = null;
+
+// Active interaction trackers
+let lastValidSelections = []; // [{blockKey, start, end}, ...]
+let isSelectionCurrentlyLive = false;
+let lastCollapsedAt = 0;
+let hideSelBarTimer = null;
+let activeFigEditDrag = null; // { mode:'move'|'nw'..., figId, occId, startX, startY, origX, origY, origW, origH }
+let activeTextDrag = null; // { mode:'start'|'end'|'move', blockEl, blockKey, annId, origStart, origEnd, grabOffset, fullLen }
+let activeBrushSwipe = null; // { startRange, lastRange, tool }
+
+const LONG_PRESS_MS = 380;
+
+// IndexedDB Image Cache
+let imgDb = null;
+function initImgDb() {
+ return new Promise(resolve => {
+ const req = indexedDB.open('RobbinsImgCacheDB', 1);
+ req.onupgradeneeded = e => e.target.result.createObjectStore('imgs');
+ req.onsuccess = e => { imgDb = e.target.result; resolve(); };
+ req.onerror = () => resolve();
+ });
+}
+function getCachedImg(key) {
+ return new Promise(resolve => {
+ if (!imgDb || !key) return resolve(null);
+ const tx = imgDb.transaction('imgs', 'readonly');
+ const r = tx.objectStore('imgs').get(key);
+ r.onsuccess = () => resolve(r.result || null);
+ r.onerror = () => resolve(null);
+ });
+}
+function setCachedImg(key, dataUrl) {
+ if (!imgDb || !key || !dataUrl) return;
+ const tx = imgDb.transaction('imgs', 'readwrite');
+ tx.objectStore('imgs').put(dataUrl, key);
+}
+
+const STARTER_PACK = {
+ packId: "starter_guide",
+ packOrder: 0,
+ chapterId: "guide",
+ chapterTitle: "Robbins 11e 학습실",
+ partTitle: "구글 드라이브 단원 데이터를 불러오는 중입니다...",
+ figures: {
+ "fig-1-2": {
+ file: "fig-1-2.jpg",
+ label: "Fig. 1.2",
+ title: "Histone organization",
+ captionKo: "**Fig. 1.2** Nucleosome은 **histone octamer**(H2A, H2B, H3, H4 각 2개)를 약 147 bp의 DNA가 감싼 구조이며, **histone H1**이 뉴클레오솜 사이의 **linker DNA**에 결합하여 염색질 구조를 안정화합니다."
+ }
+ },
+ cards: [
+ {
+ cardId: "guide_01",
+ section: "학습 도구 안내",
+ title: "가림막 짧은 탭(투명화) · 꾹 누르기(이동/크기/삭제) · 본문 필기 안내",
+ figIds: ["fig-1-2"],
+ refQuery: "Chromatin nucleosome histone",
+ intro: "구글 드라이브에서 단원 패키지를 불러오고 있습니다. 주요 조작 방법은 다음과 같습니다.",
+ summaryBullets: [
+ "**본문 형광펜 · 밑줄 · 가림막:** 상단 **🖍 형광펜**, **＿ 밑줄**, **⬛ 가림막**을 켜고 애플펜슬로 글자 위를 쓱 긋거나, 먼저 글자를 드래그 선택한 뒤 버튼을 누르면 즉시 적용됩니다.",
+ "**가림막 짧게 탭:** 불투명하게 가려진 가림막을 **짧게 한 번 누르면 반투명화**되어 아래 그림·글자가 보이며, 다시 짧게 누르면 불투명하게 닫힙니다.",
+ "**가림막 꾹 누르기 (편집):** 도판이나 본문의 가림막을 **꾹 누르면(약 0.4초)** 파란 조절점이 나타나 **드래그 이동 · 크기 조절 · 삭제**가 가능합니다."
+ ],
+ explanationParagraphs: [
+ "일반 강조는 **검은색 볼드체**로 표시되며, 전문의시험 기출 핵심 개념(예: {{histone H1}}, {{linker DNA}})만 붉은색으로 표시됩니다."
+ ],
+ translationKo: "이 영역에는 의학용어를 영어 원어로 유지한 교재 국문 직역본이 표시됩니다."
+ }
+ ],
+ summaryCards: [], ddxSets: [], questions: []
+};
+
+function getEffectiveApiUrl() {
+ return (config.apiUrl || DEFAULT_SYNC_API_URL || '').trim();
+}
+
+function saveLocalState(triggerCloud = true) {
+ if (triggerCloud) progress.updatedAt = Date.now();
+ try { localStorage.setItem(LS_PROG, JSON.stringify(progress)); } catch(e) {}
+ updateAccountButtonUi();
+ updateMaskButtonsUi();
+ if (triggerCloud && currentUser && getEffectiveApiUrl()) {
+ clearTimeout(autoSyncTimer);
+ autoSyncTimer = setTimeout(() => pushCloudProgress(false), 700);
+ }
+}
+document.addEventListener('visibilitychange', () => {
+ if (document.visibilityState === 'hidden' && autoSyncTimer) {
+ clearTimeout(autoSyncTimer);
+ autoSyncTimer = null;
+ pushCloudProgress(false);
+ }
+});
+
+function getAllUserMaskKeys() {
+ const keys = [];
+ Object.values(progress.customOcclusions || {}).forEach(arr => {
+ if (Array.isArray(arr)) arr.forEach(o => keys.push('fo:' + o.id));
+ });
+ Object.values(progress.textAnnotations || {}).forEach(arr => {
+ if (Array.isArray(arr)) arr.forEach(a => { if (a.type === 'mask') keys.push('tm:' + a.id); });
+ });
+ return keys;
+}
+
+function countUserMasksAndAnnotations() {
+ let figOccCnt = 0;
+ Object.values(progress.customOcclusions || {}).forEach(arr => { if (Array.isArray(arr)) figOccCnt += arr.length; });
+ let txtMaskCnt = 0, txtHlUlCnt = 0;
+ Object.values(progress.textAnnotations || {}).forEach(arr => {
+ if (!Array.isArray(arr)) return;
+ arr.forEach(a => { if (a.type === 'mask') txtMaskCnt++; else txtHlUlCnt++; });
+ });
+ return { figOccCnt, txtMaskCnt, txtHlUlCnt };
+}
+
+function updateMaskButtonsUi() {
+ const allKeys = getAllUserMaskKeys();
+ const total = allKeys.length;
+ const transCnt = allKeys.filter(k => state.translucentIds[k]).length;
+ const btnOp = document.getElementById('btnAllOpaque');
+ const btnTr = document.getElementById('btnAllTranslucent');
+ if (btnOp) {
+ btnOp.textContent = `🔒 전체 가리기 (${total - transCnt}/${total})`;
+ btnOp.classList.toggle('active', total === 0 || transCnt === 0);
+ }
+ if (btnTr) {
+ btnTr.textContent = `👁 전체 투명화`;
+ btnTr.classList.toggle('active', total > 0 && transCnt === total);
+ }
+}
+
+function setAllMasksOpaque() {
+ exitAllEditModes();
+ state.translucentIds = {};
+ updateMaskButtonsUi();
+ renderActiveTab();
+}
+
+function setAllMasksTranslucent() {
+ exitAllEditModes();
+ const next = {};
+ getAllUserMaskKeys().forEach(k => { next[k] = true; });
+ state.translucentIds = next;
+ updateMaskButtonsUi();
+ renderActiveTab();
+}
+
+function updateAccountButtonUi() {
+ const btn = document.getElementById('btnAcctTop');
+ if (!btn) return;
+ if (currentUser) {
+ const isAdm = currentUser.id.toLowerCase() === 'admin';
+ btn.textContent = isAdm ? `🛠️ ${currentUser.nickname} (@admin)` : `🟢 ${currentUser.nickname} 님`;
+ btn.classList.add('btn-acct-on');
+ } else {
+ btn.textContent = '👤 로그인 / 회원가입';
+ btn.classList.remove('btn-acct-on');
+ }
+
+ const lp = document.getElementById('loggedInPanel');
+ const gp = document.getElementById('guestNoticePanel');
+ if (lp && gp) {
+ if (currentUser) {
+ lp.style.display = 'block';
+ gp.style.display = 'none';
+ document.getElementById('acctLabel').textContent = `${currentUser.nickname} 님 (@${currentUser.id})`;
+ const posEl = document.getElementById('acctLastPos');
+ if (progress.lastPosition) {
+ const p = state.packs.find(x => x.packId === progress.lastPosition.packId);
+ const pName = p ? p.partTitle : progress.lastPosition.packId;
+ posEl.textContent = `📖 최근 학습 위치: ${pName} · ${(progress.lastPosition.pageIndex || 0) + 1}페이지`;
+ } else {
+ posEl.textContent = '📖 최근 학습 위치: 기록 없음';
+ }
+ const { figOccCnt, txtMaskCnt, txtHlUlCnt } = countUserMasksAndAnnotations();
+ const wCnt = Object.keys(progress.wrongNotes || {}).length;
+ const bCnt = Object.keys(progress.bookmarks || {}).length;
+ document.getElementById('acctStatGrid').innerHTML = `
+ <div class="stat-cell">⬛ 내 가림막 (도판·본문)<b>${figOccCnt + txtMaskCnt}개</b></div>
+ <div class="stat-cell">🖍 본문 형광펜 · 밑줄<b>${txtHlUlCnt}개</b></div>
+ <div class="stat-cell">📕 예상문제 오답노트<b>${wCnt}문항</b></div>
+ <div class="stat-cell">🔖 관심문항 북마크<b>${bCnt}문항</b></div>
+ `;
+ } else {
+ lp.style.display = 'none';
+ gp.style.display = 'block';
+ }
+ }
+}
+
+function showToast(msg) {
+ const el = document.getElementById('toastMsg');
+ el.textContent = msg;
+ el.style.display = 'block';
+ clearTimeout(window._toastT);
+ window._toastT = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+// ==================== CLEAN FORMATTING ====================
+function escapeHtml(s) {
+ return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function preprocessCommonTokens(raw) {
+ let s = String(raw || '')
+ .replace(/<sub>(.*?)<\/sub>/gi, '\u0001SUB\u0002$1\u0001/SUB\u0002')
+ .replace(/<sup>(.*?)<\/sup>/gi, '\u0001SUP\u0002$1\u0001/SUP\u0002');
+ s = s.replace(/\[\[([^\]|]+)\|([a-z]+)\]\]/g, '$1');
+ s = escapeHtml(s)
+ .replace(/\u0001SUB\u0002(.*?)\u0001\/SUB\u0002/g, '<sub>$1</sub>')
+ .replace(/\u0001SUP\u0002(.*?)\u0001\/SUP\u0002/g, '<sup>$1</sup>');
+ return s;
+}
+function formatBodyHtml(raw) {
+ if (!raw) return '';
+ let s = preprocessCommonTokens(raw);
+ s = s.replace(/!!([^\n!]+?)!!/g, '<span class="exam-red">$1</span>');
+ s = s.replace(/\{\{([^}]+)\}\}/g, '<span class="exam-red">$1</span>');
+ s = s.replace(/\*\*([^*]+)\*\*/g, '<strong class="blk-b">$1</strong>');
+ s = s.replace(/&lt;&lt;([\s\S]*?)&gt;&gt;/g, '$1');
+ return s;
+}
+function formatCaptionHtml(raw) {
+ if (!raw) return '';
+ let s = preprocessCommonTokens(raw);
+ s = s.replace(/!!([^\n!]+?)!!/g, '<strong>$1</strong>');
+ s = s.replace(/\{\{([^}]+)\}\}/g, '<strong>$1</strong>');
+ s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+ s = s.replace(/&lt;&lt;([\s\S]*?)&gt;&gt;/g, '$1');
+ return s;
+}
+
+// ==================== DETERMINISTIC CHARACTER-BOX HIT-TEST & MULTI-BLOCK RANGE ENGINE ====================
+function getVisibleAnnBlocks() {
+ return Array.from(document.querySelectorAll('.view-pane.active [data-ann-block]'))
+ .filter(el => el.offsetParent !== null && el.getClientRects().length > 0);
+}
+
+function getCaretRangeAt(clientX, clientY) {
+ if (document.caretRangeFromPoint) return document.caretRangeFromPoint(clientX, clientY);
+ if (document.caretPositionFromPoint) {
+ const pos = document.caretPositionFromPoint(clientX, clientY);
+ if (!pos || !pos.offsetNode) return null;
+ const r = document.createRange();
+ r.setStart(pos.offsetNode, pos.offset);
+ r.collapse(true);
+ return r;
+ }
+ return null;
+}
+
+function buildDomRangeFromOffsets(blockEl, start, end) {
+ const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, null);
+ let pos = 0, n;
+ let sNode = null, sOff = 0, eNode = null, eOff = 0;
+ while ((n = walker.nextNode())) {
+ const len = n.nodeValue.length;
+ if (!sNode && start <= pos + len) {
+ sNode = n;
+ sOff = Math.max(0, start - pos);
+ }
+ if (!eNode && end <= pos + len) {
+ eNode = n;
+ eOff = Math.max(0, end - pos);
+ break;
+ }
+ pos += len;
+ }
+ if (!sNode || !eNode) return null;
+ try {
+ const r = document.createRange();
+ r.setStart(sNode, sOff);
+ r.setEnd(eNode, eOff);
+ return r;
+ } catch (_) {
+ return null;
+ }
+}
+
+function buildBlockCharRects(blockEl) {
+ const chars = [];
+ const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, null);
+ const r = document.createRange();
+ let idx = 0, n;
+ while ((n = walker.nextNode())) {
+ const str = n.nodeValue;
+ const len = str.length;
+ for (let i = 0; i < len; i++) {
+ r.setStart(n, i);
+ r.setEnd(n, i + 1);
+ const rect = r.getBoundingClientRect();
+ const valid = (rect.width > 0 || rect.height > 0);
+ chars.push({
+ idx,
+ ch: str[i],
+ left: rect.left,
+ top: rect.top,
+ right: rect.right,
+ bottom: rect.bottom,
+ cy: (rect.top + rect.bottom) / 2,
+ valid
+ });
+ idx++;
+ }
+ }
+ return chars;
+}
+
+function hitTestCharInMap(chars, x, y) {
+ if (!chars || !chars.length) return null;
+ let best = null, bestScore = Infinity;
+ for (let i = 0; i < chars.length; i++) {
+ const c = chars[i];
+ if (!c.valid) continue;
+ const dy = (y < c.top) ? (c.top - y) : (y > c.bottom ? (y - c.bottom) : 0);
+ if (dy > 20) continue;
+ const dx = (x < c.left) ? (c.left - x) : (x > c.right ? (x - c.right) : 0);
+ if (dx > 56) continue;
+ const score = dx + dy * 3.5;
+ if (score < bestScore) {
+ bestScore = score;
+ best = c.idx;
+ }
+ }
+ return best;
+}
+
+function getCharIndexAtPoint(blockEl, clientX, clientY) {
+ const chars = buildBlockCharRects(blockEl);
+ const hit = hitTestCharInMap(chars, clientX, clientY);
+ if (hit !== null) return hit;
+ const r = getCaretRangeAt(clientX, clientY);
+ if (!r || !blockEl.contains(r.startContainer)) return null;
+ try {
+ const pre = document.createRange();
+ pre.selectNodeContents(blockEl);
+ pre.setEnd(r.startContainer, r.startOffset);
+ return pre.cloneContents().textContent.length;
+ } catch (_) {
+ return null;
+ }
+}
+
+function hitTestVisibleBlocks(blocks, mapsByKey, x, y) {
+ let targetIdx = -1;
+ let bestDist = Infinity;
+ for (let i = 0; i < blocks.length; i++) {
+ const rect = blocks[i].getBoundingClientRect();
+ const dy = (y < rect.top) ? (rect.top - y) : (y > rect.bottom ? (y - rect.bottom) : 0);
+ const dx = (x < rect.left) ? (rect.left - x) : (x > rect.right ? (x - rect.right) : 0);
+ if (dy <= 16 && dx <= 48) {
+ const d = dy * 3 + dx;
+ if (d < bestDist) {
+ bestDist = d;
+ targetIdx = i;
+ }
+ }
+ }
+ if (targetIdx < 0) return null;
+ const blockEl = blocks[targetIdx];
+ const blockKey = blockEl.dataset.annBlock;
+ if (!mapsByKey[blockKey]) mapsByKey[blockKey] = buildBlockCharRects(blockEl);
+ const charIdx = hitTestCharInMap(mapsByKey[blockKey], x, y);
+ if (charIdx === null) return null;
+ return { blockIdx: targetIdx, blockEl, blockKey, charIdx };
+}
+
+function computeTargetsFromBrushHits(blocks, mapsByKey, startHit, endHit) {
+ if (!startHit || !endHit) return [];
+ const forward = (startHit.blockIdx < endHit.blockIdx) ||
+ (startHit.blockIdx === endHit.blockIdx && startHit.charIdx <= endHit.charIdx);
+ const first = forward ? startHit : endHit;
+ const last = forward ? endHit : startHit;
+
+ const out = [];
+ for (let bi = first.blockIdx; bi <= last.blockIdx; bi++) {
+ const bEl = blocks[bi];
+ const bKey = bEl.dataset.annBlock;
+ if (!mapsByKey[bKey]) mapsByKey[bKey] = buildBlockCharRects(bEl);
+ const total = mapsByKey[bKey].length;
+ if (!total) continue;
+ const s = (bi === first.blockIdx) ? first.charIdx : 0;
+ const e = (bi === last.blockIdx) ? Math.min(total, last.charIdx + 1) : total;
+ if (e > s && bEl.textContent.slice(s, e).trim().length > 0) {
+ out.push({ blockKey: bKey, start: s, end: e });
+ }
+ }
+ return out;
+}
+
+function renderLiveBrushFromTargets(targets, mapsByKey, tool) {
+ const layer = document.getElementById('liveBrushLayer');
+ if (!targets || !targets.length) { layer.innerHTML = ''; return; }
+ const styles = {
+ hl: 'background:rgba(250,204,21,0.52);',
+ ul: 'border-bottom:2.6px solid #1d4ed8;',
+ mask: 'background:rgba(30,41,59,0.78);',
+ eraser: 'background:rgba(239,68,68,0.28);border:1.5px dashed #ef4444;'
+ };
+ const st = styles[tool] || styles.hl;
+ const lineBoxes = [];
+
+ targets.forEach(t => {
+ const chars = mapsByKey[t.blockKey];
+ if (!chars) return;
+ let curLine = null;
+ for (let i = t.start; i < t.end && i < chars.length; i++) {
+ const c = chars[i];
+ if (!c.valid || (c.right - c.left <= 0)) continue;
+ if (!curLine || Math.abs(c.cy - curLine.cy) > 9 || c.left < curLine.left - 18) {
+ curLine = { left: c.left, top: c.top, right: c.right, bottom: c.bottom, cy: c.cy };
+ lineBoxes.push(curLine);
+ } else {
+ curLine.left = Math.min(curLine.left, c.left);
+ curLine.top = Math.min(curLine.top, c.top);
+ curLine.right = Math.max(curLine.right, c.right);
+ curLine.bottom = Math.max(curLine.bottom, c.bottom);
+ }
+ }
+ });
+
+ layer.innerHTML = lineBoxes.map(r =>
+ `<div class="live-brush-rect" style="left:${r.left}px;top:${r.top}px;width:${Math.max(2, r.right - r.left)}px;height:${Math.max(2, r.bottom - r.top)}px;${st}"></div>`
+ ).join('');
+}
+
+function extractBlocksFromRange(range) {
+ if (!range || range.collapsed) return [];
+ const results = [];
+ const blocks = getVisibleAnnBlocks();
+ blocks.forEach(blockEl => {
+ try {
+ if (!range.intersectsNode(blockEl)) return;
+ const bRange = document.createRange();
+ bRange.selectNodeContents(blockEl);
+ if (range.compareBoundaryPoints(Range.START_TO_START, bRange) > 0) {
+ bRange.setStart(range.startContainer, range.startOffset);
+ }
+ if (range.compareBoundaryPoints(Range.END_TO_END, bRange) < 0) {
+ bRange.setEnd(range.endContainer, range.endOffset);
+ }
+ if (bRange.collapsed) return;
+ const sliceTxt = bRange.cloneContents().textContent;
+ if (!sliceTxt || !sliceTxt.trim()) return;
+ const pre = document.createRange();
+ pre.selectNodeContents(blockEl);
+ pre.setEnd(bRange.startContainer, bRange.startOffset);
+ const start = pre.cloneContents().textContent.length;
+ const end = start + sliceTxt.length;
+ if (end > start) {
+ results.push({ blockKey: blockEl.dataset.annBlock, start, end });
+ }
+ } catch (_) {}
+ });
+ return results;
+}
+
+function preserveSelOnToolTouch(e) {
+ const sel = window.getSelection();
+ if ((sel && !sel.isCollapsed) || isSelectionCurrentlyLive) {
+ e.preventDefault();
+ }
+}
+
+document.addEventListener('selectionchange', () => {
+ const sel = window.getSelection();
+ const bar = document.getElementById('selToolbar');
+ if (state.textBrushTool && activeBrushSwipe && activeBrushSwipe.moved) {
+ bar.style.display = 'none';
+ return;
+ }
+ if (!sel || sel.isCollapsed || !sel.rangeCount) {
+ if (isSelectionCurrentlyLive) {
+ isSelectionCurrentlyLive = false;
+ lastCollapsedAt = Date.now();
+ }
+ clearTimeout(hideSelBarTimer);
+ hideSelBarTimer = setTimeout(() => { bar.style.display = 'none'; }, 260);
+ return;
+ }
+ const range = sel.getRangeAt(0);
+ if (!range.toString().trim()) {
+ if (isSelectionCurrentlyLive) {
+ isSelectionCurrentlyLive = false;
+ lastCollapsedAt = Date.now();
+ }
+ bar.style.display = 'none';
+ return;
+ }
+ const extracted = extractBlocksFromRange(range);
+ if (!extracted.length) {
+ bar.style.display = 'none';
+ return;
+ }
+ clearTimeout(hideSelBarTimer);
+ lastValidSelections = extracted;
+ isSelectionCurrentlyLive = true;
+ lastCollapsedAt = 0;
+
+ const rect = range.getBoundingClientRect();
+ if (rect.width > 0 || rect.height > 0) {
+ bar.style.display = 'flex';
+ const topPos = Math.max(96, Math.min(window.innerHeight - 62, rect.bottom + 12));
+ const leftPos = Math.min(window.innerWidth - 275, Math.max(12, rect.left + rect.width / 2 - 130));
+ bar.style.top = topPos + 'px';
+ bar.style.left = leftPos + 'px';
+ }
+});
+
+function getCurrentOrRecentSelections() {
+ const sel = window.getSelection();
+ if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+ const live = extractBlocksFromRange(sel.getRangeAt(0));
+ if (live.length) return live;
+ }
+ if (isSelectionCurrentlyLive && lastValidSelections.length) {
+ return lastValidSelections;
+ }
+ if (lastValidSelections.length && lastCollapsedAt > 0 && (Date.now() - lastCollapsedAt < 1000)) {
+ return lastValidSelections;
+ }
+ return [];
+}
+
+// ==================== DUAL-MODE TEXT TOOLS (SELECT-THEN-TAP + PENCIL/TOUCH BRUSH MODE) ====================
+function onTopTextToolTap(e, tool) {
+ e.preventDefault();
+ e.stopPropagation();
+ exitAllEditModes();
+
+ const targets = getCurrentOrRecentSelections();
+ if (targets.length > 0) {
+ if (tool === 'eraser') clearAnnotationsOnTargets(targets);
+ else applyAnnotationsToTargets(tool, targets);
+ return;
+ }
+ if (state.textBrushTool === tool) setTextBrushTool(null);
+ else setTextBrushTool(tool);
+}
+
+function setTextBrushTool(tool) {
+ state.textBrushTool = tool;
+ document.getElementById('btnToolHl').classList.toggle('tool-on', tool === 'hl');
+ document.getElementById('btnToolUl').classList.toggle('tool-on', tool === 'ul');
+ document.getElementById('btnToolMask').classList.toggle('tool-on', tool === 'mask');
+ document.getElementById('btnTextEraser').classList.toggle('erase-on', tool === 'eraser');
+ document.body.classList.toggle('erase-cursor', tool === 'eraser');
+ document.body.classList.toggle('brush-pan-y', !!tool);
+
+ const touchBtn = document.getElementById('btnTouchBrush');
+ if (touchBtn) touchBtn.style.display = tool ? 'inline-flex' : 'none';
+ if (!tool) state.allowTouchBrush = false;
+ updateTouchBrushLockUi();
+
+ const banner = document.getElementById('brushBanner');
+ const bTxt = document.getElementById('brushBannerText');
+ if (!tool) {
+ banner.classList.remove('open');
+ } else {
+ const names = {
+ hl: '🖍 형광펜 모드 — 애플펜슬(또는 가로 드래그)로 본문 글자 위를 쓱 그어 칠하세요.',
+ ul: '＿ 밑줄 모드 — 애플펜슬(또는 가로 드래그)로 본문 글자 위를 쓱 그어 밑줄을 긋습니다.',
+ mask: '⬛ 본문 가림막 모드 — 가릴 단어·문장 위를 쓱 그어 주세요 (짧은 탭: 투명화 · 꾹 누르기: 편집).',
+ eraser: '🧽 지우개 모드 — 지울 형광펜·밑줄·가림막을 탭하거나 위를 드래그하세요.'
+ };
+ bTxt.textContent = names[tool] || '';
+ banner.classList.add('open');
+ }
+}
+
+function toggleTouchTextBrush() {
+ state.allowTouchBrush = !state.allowTouchBrush;
+ updateTouchBrushLockUi();
+}
+
+function updateTouchBrushLockUi() {
+ const btn = document.getElementById('btnTouchBrush');
+ if (btn) {
+ btn.textContent = state.allowTouchBrush ? '👆 손가락칠하기 ON' : '👆 손가락칠하기 OFF';
+ btn.classList.toggle('active', state.allowTouchBrush);
+ }
+ const bBtn = document.getElementById('btnBannerTouch');
+ if (bBtn) {
+ bBtn.textContent = state.allowTouchBrush ? '👆 손가락 전체방향: ON' : '👆 손가락 전체방향: OFF';
+ bBtn.classList.toggle('active', state.allowTouchBrush);
+ }
+ const lock = !!(state.textBrushTool && state.allowTouchBrush);
+ document.getElementById('pageStage')?.classList.toggle('touch-brush-lock', lock);
+ document.getElementById('summaryScroll')?.classList.toggle('touch-brush-lock', lock);
+}
+
+function clearCurrentPageTextAnnotations() {
+ const pack = getActivePack();
+ const card = (pack.cards || [])[state.activePageIndex];
+ if (!card) return;
+ const prefix = 'c:' + card.cardId + ':';
+ const keys = Object.keys(progress.textAnnotations || {}).filter(k => k.startsWith(prefix));
+ if (!keys.length) {
+ showToast('현재 페이지에 저장된 본문 표시나 가림막이 없습니다.');
+ return;
+ }
+ if (!confirm('현재 문단 페이지의 본문 형광펜·밑줄·가림막을 모두 초기화할까요?')) return;
+ exitAllEditModes();
+ keys.forEach(k => {
+ (progress.textAnnotations[k] || []).forEach(a => delete state.translucentIds['tm:' + a.id]);
+ delete progress.textAnnotations[k];
+ });
+ saveLocalState(true);
+ pushCloudProgress(false);
+ renderActiveTab();
+ showToast('✅ 현재 페이지 본문 표시가 초기화되었습니다.');
+}
+
+function onFloatingSelApply(e, type) {
+ e.preventDefault();
+ e.stopPropagation();
+ const targets = getCurrentOrRecentSelections();
+ if (targets.length) applyAnnotationsToTargets(type, targets);
+}
+
+function onFloatingSelClear(e) {
+ e.preventDefault();
+ e.stopPropagation();
+ const targets = getCurrentOrRecentSelections();
+ if (targets.length) clearAnnotationsOnTargets(targets);
+}
+
+function applyAnnotationsToTargets(type, targets) {
+ if (!targets || !targets.length) return;
+ const touchedKeys = new Set();
+ targets.forEach(({ blockKey, start, end }) => {
+ if (!blockKey || end <= start) return;
+ if (!progress.textAnnotations[blockKey]) progress.textAnnotations[blockKey] = [];
+ const list = progress.textAnnotations[blockKey];
+
+ if (type === 'hl' || type === 'ul') {
+ let ns = start, ne = end;
+ const kept = [];
+ for (const a of list) {
+ if (a.type === type && a.end >= ns && a.start <= ne) {
+ ns = Math.min(ns, a.start);
+ ne = Math.max(ne, a.end);
+ } else {
+ kept.push(a);
+ }
+ }
+ kept.push({ id: 'ta_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), start: ns, end: ne, type });
+ progress.textAnnotations[blockKey] = kept;
+ } else if (type === 'mask') {
+ const kept = list.filter(a => !(a.type === 'mask' && a.end > start && a.start < end));
+ const newId = 'tm_' + Date.now() + '_' + Math.random().toString(36).slice(2,6);
+ delete state.translucentIds['tm:' + newId];
+ kept.push({ id: newId, start, end, type: 'mask' });
+ progress.textAnnotations[blockKey] = kept;
+ }
+ touchedKeys.add(blockKey);
+ });
+
+ clearBrowserSelection();
+ touchedKeys.forEach(k => refreshAnnotatedBlock(k));
+ saveLocalState(true);
+}
+
+function clearAnnotationsOnTargets(targets) {
+ if (!targets || !targets.length) return;
+ const touchedKeys = new Set();
+ targets.forEach(({ blockKey, start, end }) => {
+ const list = progress.textAnnotations[blockKey] || [];
+ const next = [];
+ for (const a of list) {
+ if (a.end <= start || a.start >= end) {
+ next.push(a);
+ } else if (a.type !== 'mask') {
+ if (a.start < start) next.push({ ...a, id: a.id + 'L', end: start });
+ if (a.end > end) next.push({ ...a, id: a.id + 'R', start: end });
+ } else {
+ delete state.translucentIds['tm:' + a.id];
+ }
+ }
+ if (next.length) progress.textAnnotations[blockKey] = next;
+ else delete progress.textAnnotations[blockKey];
+ touchedKeys.add(blockKey);
+ });
+
+ clearBrowserSelection();
+ touchedKeys.forEach(k => refreshAnnotatedBlock(k));
+ saveLocalState(true);
+}
+
+function clearBrowserSelection() {
+ lastValidSelections = [];
+ isSelectionCurrentlyLive = false;
+ lastCollapsedAt = 0;
+ document.getElementById('selToolbar').style.display = 'none';
+ try { window.getSelection()?.removeAllRanges(); } catch (_) {}
+}
+
+// ==================== APPLE PENCIL / MOUSE / HORIZONTAL-FINGER DIRECT SWIPE ENGINE ====================
+function initTextBrushEngine() {
+ const containers = [document.getElementById('pageStage'), document.getElementById('summaryScroll')];
+ containers.forEach(cont => {
+ if (!cont) return;
+
+ cont.addEventListener('touchstart', e => {
+ if (!state.textBrushTool) return;
+ if (e.target.closest('button, a, select, input, .t-handle, .floating-edit-bar, .sel-toolbar')) return;
+ const t = e.touches && e.touches[0];
+ const isStylus = t && t.touchType === 'stylus';
+ if (isStylus || state.allowTouchBrush) {
+ e.preventDefault();
+ }
+ }, { passive: false });
+
+ cont.addEventListener('pointerdown', e => {
+ if (!state.textBrushTool) return;
+ if (e.target.closest('button, a, select, input, .t-handle, .floating-edit-bar, .sel-toolbar')) return;
+
+ const isDirectBrush = (e.pointerType === 'pen') || (e.pointerType === 'mouse') || state.allowTouchBrush;
+ const isHorizontalTouchCandidate = (e.pointerType === 'touch') && !state.allowTouchBrush;
+ if (!isDirectBrush && !isHorizontalTouchCandidate) return;
+
+ const blocks = getVisibleAnnBlocks();
+ if (!blocks.length) return;
+ const mapsByKey = {};
+ const startHit = hitTestVisibleBlocks(blocks, mapsByKey, e.clientX, e.clientY);
+ if (!startHit && !e.target.closest('[data-ann-block], .page-card, .pcard, .ddx-table')) return;
+
+ if (isDirectBrush) {
+ // Suppress iPadOS Scribble & native text-selection hijacking while keeping pointermove/pointerup intact!
+ e.preventDefault();
+ }
+
+ activeBrushSwipe = {
+ tool: state.textBrushTool,
+ pointerType: e.pointerType,
+ isHorizontalOnlyTouch: isHorizontalTouchCandidate,
+ directionDecided: isDirectBrush,
+ blocks,
+ mapsByKey,
+ startHit: startHit || null,
+ endHit: startHit || null,
+ lastTargets: [],
+ startX: e.clientX,
+ startY: e.clientY,
+ pointerId: e.pointerId,
+ captureEl: cont,
+ captured: false,
+ moved: false
+ };
+ });
+ });
+
+ document.addEventListener('mouseup', () => {
+ if (!state.textBrushTool || activeBrushSwipe) return;
+ setTimeout(() => {
+ const sel = window.getSelection();
+ if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+ const targets = extractBlocksFromRange(sel.getRangeAt(0));
+ if (targets.length) {
+ if (state.textBrushTool === 'eraser') clearAnnotationsOnTargets(targets);
+ else applyAnnotationsToTargets(state.textBrushTool, targets);
+ }
+ }
+ }, 20);
+ });
+}
+
+// ==================== RENDER & EDIT TEXT ANNOTATIONS ====================
+function refreshAnnotatedBlock(blockKey) {
+ document.querySelectorAll('[data-ann-block]').forEach(el => {
+ if (el.dataset.annBlock === blockKey) {
+ renderAnnotationsIntoElement(el, blockKey);
+ }
+ });
+}
+
+function renderAnnotationsIntoElement(blockEl, blockKey) {
+ try {
+ if (blockEl.dataset.baseHtml !== undefined) {
+ blockEl.innerHTML = blockEl.dataset.baseHtml;
+ } else {
+ blockEl.dataset.baseHtml = blockEl.innerHTML;
+ }
+ const anns = progress.textAnnotations[blockKey];
+ if (!Array.isArray(anns) || !anns.length) return;
+
+ const fullLen = blockEl.textContent.length;
+ if (!fullLen) return;
+
+ const valid = anns
+ .map(a => ({ ...a, start: Math.max(0, Math.min(fullLen, a.start)), end: Math.max(0, Math.min(fullLen, a.end)) }))
+ .filter(a => a.end > a.start);
+ if (!valid.length) return;
+
+ const boundarySet = new Set([0, fullLen]);
+ valid.forEach(a => { boundarySet.add(a.start); boundarySet.add(a.end); });
+ const bounds = Array.from(boundarySet).sort((x, y) => x - y);
+
+ const textNodes = [];
+ const walker = document.createTreeWalker(blockEl, NodeFilter.SHOW_TEXT, null);
+ let pos = 0, n;
+ while ((n = walker.nextNode())) {
+ const len = n.nodeValue.length;
+ if (len > 0) textNodes.push({ node: n, start: pos, end: pos + len });
+ pos += len;
+ }
+
+ const editingId = (state.editingTextAnn && state.editingTextAnn.blockKey === blockKey) ? state.editingTextAnn.annId : null;
+ const createdSpansByAnnId = {};
+ const createdMaskSpans = {};
+
+ for (const tn of textNodes) {
+ const overlapping = valid.some(a => a.end > tn.start && a.start < tn.end);
+ if (!overlapping) continue;
+
+ const frag = document.createDocumentFragment();
+ for (let i = 0; i < bounds.length - 1; i++) {
+ const segS = Math.max(tn.start, bounds[i]);
+ const segE = Math.min(tn.end, bounds[i + 1]);
+ if (segE <= segS) continue;
+ const sliceStr = tn.node.nodeValue.slice(segS - tn.start, segE - tn.start);
+ const active = valid.filter(a => a.start <= segS && a.end >= segE);
+ if (!active.length) {
+ frag.appendChild(document.createTextNode(sliceStr));
+ } else {
+ const sp = document.createElement('span');
+ const cls = ['u-ann'];
+ let maskAnn = null;
+ let isEditingSpan = false;
+ active.forEach(a => {
+ if (a.type === 'hl') cls.push('u-hl');
+ if (a.type === 'ul') cls.push('u-ul');
+ if (a.type === 'mask') maskAnn = a;
+ if (a.id === editingId) isEditingSpan = true;
+ if (!createdSpansByAnnId[a.id]) createdSpansByAnnId[a.id] = [];
+ createdSpansByAnnId[a.id].push(sp);
+ });
+ if (isEditingSpan) {
+ cls.push('editing-ann');
+ } else if (maskAnn) {
+ cls.push('u-mask');
+ const isTrans = !!state.translucentIds['tm:' + maskAnn.id];
+ cls.push(isTrans ? 'translucent' : 'opaque');
+ if (!createdMaskSpans[maskAnn.id]) createdMaskSpans[maskAnn.id] = [];
+ createdMaskSpans[maskAnn.id].push(sp);
+ }
+ if (maskAnn) sp.dataset.maskId = maskAnn.id;
+ sp.className = cls.join(' ');
+ sp.dataset.annIds = active.map(a => a.id).join(',');
+ sp.dataset.blockKey = blockKey;
+ sp.textContent = sliceStr;
+ attachTextAnnotationGestures(sp, blockEl, blockKey, maskAnn ? maskAnn.id : null, active.map(a => a.id), isEditingSpan);
+ frag.appendChild(sp);
+ }
+ }
+ tn.node.parentNode.replaceChild(frag, tn.node);
+ }
+
+ // Join multi-fragment masks seamlessly across bold/red boundaries
+ Object.values(createdMaskSpans).forEach(arr => {
+ if (arr.length > 1) {
+ arr[0].classList.add('mask-left');
+ for (let k = 1; k < arr.length - 1; k++) arr[k].classList.add('mask-mid');
+ arr[arr.length - 1].classList.add('mask-right');
+ }
+ });
+
+ // Attach zero-textContent Left & Right Resize Handles to the currently editing text annotation
+ if (editingId && createdSpansByAnnId[editingId] && createdSpansByAnnId[editingId].length) {
+ const spans = createdSpansByAnnId[editingId];
+ const firstSp = spans[0];
+ const lastSp = spans[spans.length - 1];
+
+ const hLeft = document.createElement('span');
+ hLeft.className = 't-handle left';
+ hLeft.innerHTML = '<span class="t-handle-hit"></span>';
+ hLeft.onpointerdown = (ev) => startTextHandleDrag(ev, 'start', blockEl, blockKey, editingId);
+ firstSp.insertBefore(hLeft, firstSp.firstChild);
+
+ const hRight = document.createElement('span');
+ hRight.className = 't-handle right';
+ hRight.innerHTML = '<span class="t-handle-hit"></span>';
+ hRight.onpointerdown = (ev) => startTextHandleDrag(ev, 'end', blockEl, blockKey, editingId);
+ lastSp.appendChild(hRight);
+ }
+ } catch (err) {
+ console.error('renderAnnotationsIntoElement error:', err);
+ }
+}
+
+function attachTextAnnotationGestures(sp, blockEl, blockKey, maskId, allIds, isEditingSpan) {
+ sp.addEventListener('contextmenu', e => e.preventDefault());
+
+ sp.addEventListener('pointerdown', e => {
+ if (e.target.closest('.t-handle')) return;
+ const primaryId = maskId || allIds[allIds.length - 1];
+
+ // If this annotation is ALREADY in Edit Mode -> Dragging its body moves it along the text!
+ if (isEditingSpan && state.editingTextAnn && state.editingTextAnn.annId === primaryId) {
+ e.preventDefault();
+ e.stopPropagation();
+ const ann = (progress.textAnnotations[blockKey] || []).find(a => a.id === primaryId);
+ if (!ann) return;
+ const charMap = buildBlockCharRects(blockEl);
+ const idx = hitTestCharInMap(charMap, e.clientX, e.clientY);
+ const grabIdx = (idx !== null) ? idx : Math.floor((ann.start + ann.end) / 2);
+ activeTextDrag = {
+ mode: 'move',
+ blockEl, blockKey, annId: primaryId,
+ charMap,
+ origStart: ann.start, origEnd: ann.end,
+ grabOffset: Math.max(0, Math.min(ann.end - ann.start, grabIdx - ann.start)),
+ fullLen: blockEl.textContent.length
+ };
+ return;
+ }
+
+ // Immediate delete if Eraser tool is active
+ if (state.textBrushTool === 'eraser') {
+ e.preventDefault();
+ e.stopPropagation();
+ deleteSingleTextAnnotation(blockKey, primaryId);
+ return;
+ }
+
+ // Short Tap vs Long Press (380ms) detection
+ const downX = e.clientX, downY = e.clientY;
+ let moved = false;
+ let lpFired = false;
+
+ const lpTimer = setTimeout(() => {
+ if (moved) return;
+ lpFired = true;
+ activeBrushSwipe = null;
+ document.body.classList.remove('brush-dragging');
+ document.getElementById('liveBrushLayer').innerHTML = '';
+ clearBrowserSelection();
+ enterTextAnnEditMode(blockKey, primaryId);
+ }, LONG_PRESS_MS);
+
+ const onMove = (me) => {
+ if (Math.hypot(me.clientX - downX, me.clientY - downY) > 12) {
+ moved = true;
+ clearTimeout(lpTimer);
+ }
+ };
+ const onUp = (ue) => {
+ clearTimeout(lpTimer);
+ window.removeEventListener('pointermove', onMove);
+ window.removeEventListener('pointerup', onUp);
+ window.removeEventListener('pointercancel', onUp);
+ if (!lpFired && !moved && maskId) {
+ ue.preventDefault();
+ ue.stopPropagation();
+ exitAllEditModes();
+ const k = 'tm:' + maskId;
+ if (state.translucentIds[k]) delete state.translucentIds[k];
+ else state.translucentIds[k] = true;
+ updateMaskButtonsUi();
+ refreshAnnotatedBlock(blockKey);
+ }
+ };
+ window.addEventListener('pointermove', onMove);
+ window.addEventListener('pointerup', onUp);
+ window.addEventListener('pointercancel', onUp);
+ });
+}
+
+function startTextHandleDrag(e, mode, blockEl, blockKey, annId) {
+ e.preventDefault();
+ e.stopPropagation();
+ const ann = (progress.textAnnotations[blockKey] || []).find(a => a.id === annId);
+ if (!ann) return;
+ activeTextDrag = {
+ mode, blockEl, blockKey, annId,
+ charMap: buildBlockCharRects(blockEl),
+ origStart: ann.start, origEnd: ann.end,
+ grabOffset: 0,
+ fullLen: blockEl.textContent.length
+ };
+}
+
+function enterTextAnnEditMode(blockKey, annId) {
+ const prevKey = state.editingTextAnn ? state.editingTextAnn.blockKey : null;
+ state.editingFigOccId = null;
+ state.editingTextAnn = { blockKey, annId };
+ renderUserFigureOcclusions();
+ if (prevKey && prevKey !== blockKey) refreshAnnotatedBlock(prevKey);
+ refreshAnnotatedBlock(blockKey);
+ renderFloatingEditBar();
+}
+
+function nudgeEditingTextAnn(action) {
+ if (!state.editingTextAnn) return;
+ const { blockKey, annId } = state.editingTextAnn;
+ const blockEl = Array.from(document.querySelectorAll('[data-ann-block]')).find(el => el.dataset.annBlock === blockKey);
+ if (!blockEl) return;
+ const fullLen = blockEl.textContent.length;
+ const ann = (progress.textAnnotations[blockKey] || []).find(a => a.id === annId);
+ if (!ann) return;
+ const len = ann.end - ann.start;
+
+ if (action === 'moveLeft' && ann.start > 0) {
+ ann.start -= 1; ann.end -= 1;
+ } else if (action === 'moveRight' && ann.end < fullLen) {
+ ann.start += 1; ann.end += 1;
+ } else if (action === 'expand') {
+ if (ann.end < fullLen) ann.end += 1;
+ else if (ann.start > 0) ann.start -= 1;
+ } else if (action === 'shrink' && len > 1) {
+ ann.end -= 1;
+ }
+ saveLocalState(true);
+ refreshAnnotatedBlock(blockKey);
+ positionFloatingEditBar();
+}
+
+function deleteSingleTextAnnotation(blockKey, annId) {
+ delete state.translucentIds['tm:' + annId];
+ progress.textAnnotations[blockKey] = (progress.textAnnotations[blockKey] || []).filter(a => a.id !== annId);
+ if (!progress.textAnnotations[blockKey].length) delete progress.textAnnotations[blockKey];
+ if (state.editingTextAnn && state.editingTextAnn.annId === annId) {
+ state.editingTextAnn = null;
+ document.getElementById('floatingEditBar').style.display = 'none';
+ }
+ saveLocalState(true);
+ refreshAnnotatedBlock(blockKey);
+}
+
+// ==================== FIGURE OCCLUSION SHORT-TAP / LONG-PRESS EDIT ENGINE ====================
+function renderUserFigureOcclusions() {
+ const layer = document.getElementById('occLayer');
+ if (!state.activeFigId) { layer.innerHTML = ''; return; }
+ const custom = progress.customOcclusions[state.activeFigId] || [];
+
+ layer.innerHTML = '';
+ custom.forEach(o => {
+ const isEditing = (state.editingFigOccId === o.id);
+ const isTrans = !!state.translucentIds['fo:' + o.id];
+ const box = document.createElement('div');
+ box.id = 'focc-' + o.id;
+ box.className = 'occ-box ' + (isEditing ? 'editing' : (isTrans ? 'translucent' : 'opaque'));
+ box.style.left = o.x + '%';
+ box.style.top = o.y + '%';
+ box.style.width = o.w + '%';
+ box.style.height = o.h + '%';
+
+ box.addEventListener('contextmenu', e => e.preventDefault());
+
+ if (isEditing) {
+ ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
+ const h = document.createElement('div');
+ h.className = 'f-handle';
+ h.dataset.dir = dir;
+ h.onpointerdown = (ev) => {
+ ev.preventDefault();
+ ev.stopPropagation();
+ activeFigEditDrag = {
+ mode: dir, figId: state.activeFigId, occId: o.id,
+ startX: ev.clientX, startY: ev.clientY,
+ origX: o.x, origY: o.y, origW: o.w, origH: o.h
+ };
+ };
+ box.appendChild(h);
+ });
+ }
+
+ box.onpointerdown = (ev) => {
+ if (ev.target.closest('.f-handle')) return;
+ ev.preventDefault();
+ ev.stopPropagation();
+
+ if (state.editingFigOccId === o.id) {
+ activeFigEditDrag = {
+ mode: 'move', figId: state.activeFigId, occId: o.id,
+ startX: ev.clientX, startY: ev.clientY,
+ origX: o.x, origY: o.y, origW: o.w, origH: o.h
+ };
+ return;
+ }
+
+ if (state.pencilTool === 'eraser') {
+ deleteFigureOcclusion(state.activeFigId, o.id);
+ return;
+ }
+
+ const downX = ev.clientX, downY = ev.clientY;
+ let moved = false;
+ let lpFired = false;
+
+ const lpTimer = setTimeout(() => {
+ if (moved) return;
+ lpFired = true;
+ enterFigOccEditMode(o.id);
+ // Allow immediate continuous drag-to-move right from the long-press hold!
+ activeFigEditDrag = {
+ mode: 'move', figId: state.activeFigId, occId: o.id,
+ startX: downX, startY: downY,
+ origX: o.x, origY: o.y, origW: o.w, origH: o.h
+ };
+ }, LONG_PRESS_MS);
+
+ const onMove = (me) => {
+ if (!lpFired && Math.hypot(me.clientX - downX, me.clientY - downY) > 12) {
+ moved = true;
+ clearTimeout(lpTimer);
+ }
+ };
+ const onUp = () => {
+ clearTimeout(lpTimer);
+ window.removeEventListener('pointermove', onMove);
+ window.removeEventListener('pointerup', onUp);
+ window.removeEventListener('pointercancel', onUp);
+ if (!lpFired && !moved) {
+ exitAllEditModes();
+ const k = 'fo:' + o.id;
+ if (state.translucentIds[k]) delete state.translucentIds[k];
+ else state.translucentIds[k] = true;
+ updateMaskButtonsUi();
+ renderUserFigureOcclusions();
+ }
+ };
+ window.addEventListener('pointermove', onMove);
+ window.addEventListener('pointerup', onUp);
+ window.addEventListener('pointercancel', onUp);
+ };
+
+ layer.appendChild(box);
+ });
+}
+
+function attachFigResizeHandlesToBox(box, occ) {
+ if (box.querySelector('.f-handle')) return;
+ ['nw','n','ne','e','se','s','sw','w'].forEach(dir => {
+ const h = document.createElement('div');
+ h.className = 'f-handle';
+ h.dataset.dir = dir;
+ h.onpointerdown = (ev) => {
+ ev.preventDefault();
+ ev.stopPropagation();
+ activeFigEditDrag = {
+ mode: dir, figId: state.activeFigId, occId: occ.id,
+ startX: ev.clientX, startY: ev.clientY,
+ origX: occ.x, origY: occ.y, origW: occ.w, origH: occ.h
+ };
+ };
+ box.appendChild(h);
+ });
+}
+
+function enterFigOccEditMode(occId) {
+ const prevBlock = state.editingTextAnn ? state.editingTextAnn.blockKey : null;
+ state.editingTextAnn = null;
+ if (prevBlock) refreshAnnotatedBlock(prevBlock);
+ state.editingFigOccId = occId;
+
+ // Update DOM in-place so iPadOS Safari never drops active touch/stylus stream!
+ const custom = (state.activeFigId && progress.customOcclusions[state.activeFigId]) ? progress.customOcclusions[state.activeFigId] : [];
+ custom.forEach(o => {
+ const el = document.getElementById('focc-' + o.id);
+ if (!el) return;
+ if (o.id === occId) {
+ el.classList.remove('opaque', 'translucent');
+ el.classList.add('editing');
+ attachFigResizeHandlesToBox(el, o);
+ } else {
+ el.classList.remove('editing');
+ el.querySelectorAll('.f-handle').forEach(h => h.remove());
+ const isTrans = !!state.translucentIds['fo:' + o.id];
+ el.classList.toggle('translucent', isTrans);
+ el.classList.toggle('opaque', !isTrans);
+ }
+ });
+ renderFloatingEditBar();
+}
+
+function deleteFigureOcclusion(figId, occId) {
+ delete state.translucentIds['fo:' + occId];
+ progress.customOcclusions[figId] = (progress.customOcclusions[figId] || []).filter(x => x.id !== occId);
+ if (!progress.customOcclusions[figId].length) delete progress.customOcclusions[figId];
+ if (state.editingFigOccId === occId) {
+ state.editingFigOccId = null;
+ document.getElementById('floatingEditBar').style.display = 'none';
+ }
+ saveLocalState(true);
+ renderUserFigureOcclusions();
+}
+
+// ==================== UNIFIED FLOATING EDIT BAR & GLOBAL DRAG DISPATCHER ====================
+function renderFloatingEditBar() {
+ const bar = document.getElementById('floatingEditBar');
+ if (state.editingFigOccId && state.activeFigId) {
+ const fid = state.activeFigId;
+ const oid = state.editingFigOccId;
+ bar.innerHTML = `
+ <span style="font-size:11.5px;color:#93c5fd;font-weight:700;padding:0 4px;">드래그: 이동 · 조절점: 크기</span>
+ <button class="btn-del" onclick="deleteFigureOcclusion('${fid}','${oid}')">🗑️ 삭제</button>
+ <button class="btn-done" onclick="exitAllEditModes()">✓ 완료</button>
+ `;
+ bar.style.display = 'flex';
+ positionFloatingEditBar();
+ return;
+ }
+ if (state.editingTextAnn) {
+ const { blockKey, annId } = state.editingTextAnn;
+ bar.innerHTML = `
+ <button onclick="nudgeEditingTextAnn('moveLeft')" title="왼쪽으로 이동">⬅️ 이동</button>
+ <button onclick="nudgeEditingTextAnn('moveRight')" title="오른쪽으로 이동">이동 ➡️</button>
+ <button onclick="nudgeEditingTextAnn('shrink')" title="범위 1자 축소">➖ 축소</button>
+ <button onclick="nudgeEditingTextAnn('expand')" title="범위 1자 확장">➕ 확장</button>
+ <button class="btn-del" onclick="deleteSingleTextAnnotation('${escapeHtml(blockKey)}','${annId}')">🗑️ 삭제</button>
+ <button class="btn-done" onclick="exitAllEditModes()">✓ 완료</button>
+ `;
+ bar.style.display = 'flex';
+ positionFloatingEditBar();
+ return;
+ }
+ bar.style.display = 'none';
+}
+
+function positionFloatingEditBar() {
+ const bar = document.getElementById('floatingEditBar');
+ if (bar.style.display !== 'flex') return;
+ let targetEl = null;
+ if (state.editingFigOccId) {
+ targetEl = document.getElementById('focc-' + state.editingFigOccId);
+ } else if (state.editingTextAnn) {
+ targetEl = document.querySelector('.u-ann.editing-ann');
+ }
+ if (!targetEl) { bar.style.display = 'none'; return; }
+ const r = targetEl.getBoundingClientRect();
+ if (r.width === 0 && r.height === 0) return;
+ const bw = bar.offsetWidth || 260;
+ const bh = bar.offsetHeight || 40;
+ let top = r.top - bh - 12;
+ if (top < 56) top = Math.min(window.innerHeight - bh - 16, r.bottom + 14);
+ const left = Math.min(window.innerWidth - bw - 10, Math.max(10, r.left + r.width / 2 - bw / 2));
+ bar.style.top = top + 'px';
+ bar.style.left = left + 'px';
+}
+
+function exitAllEditModes() {
+ let changed = false;
+ if (state.editingFigOccId) {
+ state.editingFigOccId = null;
+ renderUserFigureOcclusions();
+ changed = true;
+ }
+ if (state.editingTextAnn) {
+ const bk = state.editingTextAnn.blockKey;
+ state.editingTextAnn = null;
+ refreshAnnotatedBlock(bk);
+ changed = true;
+ }
+ if (changed || document.getElementById('floatingEditBar').style.display === 'flex') {
+ document.getElementById('floatingEditBar').style.display = 'none';
+ }
+}
+
+// Global touchmove lock when actively dragging/resizing a mask or swiping an engaged brush
+window.addEventListener('touchmove', e => {
+ if (activeFigEditDrag || activeTextDrag || (activeBrushSwipe && activeBrushSwipe.directionDecided)) {
+ e.preventDefault();
+ }
+}, { passive: false });
+
+window.addEventListener('pointermove', e => {
+ // 1) Active Figure Occlusion Move / Resize
+ if (activeFigEditDrag) {
+ const d = activeFigEditDrag;
+ const wrap = document.getElementById('figWrap');
+ const occ = (progress.customOcclusions[d.figId] || []).find(x => x.id === d.occId);
+ if (!wrap || !occ) return;
+ const rect = wrap.getBoundingClientRect();
+ if (!rect.width || !rect.height) return;
+ const dx = ((e.clientX - d.startX) / rect.width) * 100;
+ const dy = ((e.clientY - d.startY) / rect.height) * 100;
+ const minW = 2.0, minH = 1.5;
+
+ if (d.mode === 'move') {
+ occ.x = +Math.max(0, Math.min(100 - d.origW, d.origX + dx)).toFixed(2);
+ occ.y = +Math.max(0, Math.min(100 - d.origH, d.origY + dy)).toFixed(2);
+ } else {
+ let left = d.origX, top = d.origY, right = d.origX + d.origW, bottom = d.origY + d.origH;
+ if (d.mode.includes('w')) left = Math.max(0, Math.min(right - minW, d.origX + dx));
+ if (d.mode.includes('e')) right = Math.min(100, Math.max(left + minW, d.origX + d.origW + dx));
+ if (d.mode.includes('n')) top = Math.max(0, Math.min(bottom - minH, d.origY + dy));
+ if (d.mode.includes('s')) bottom = Math.min(100, Math.max(top + minH, d.origY + d.origH + dy));
+ occ.x = +left.toFixed(2);
+ occ.y = +top.toFixed(2);
+ occ.w = +(right - left).toFixed(2);
+ occ.h = +(bottom - top).toFixed(2);
+ }
+ const el = document.getElementById('focc-' + d.occId);
+ if (el) {
+ el.style.left = occ.x + '%';
+ el.style.top = occ.y + '%';
+ el.style.width = occ.w + '%';
+ el.style.height = occ.h + '%';
+ }
+ positionFloatingEditBar();
+ return;
+ }
+
+ // 2) Active Text Mask / Annotation Resize or Move (cached charMap + sub-character boundary precision)
+ if (activeTextDrag) {
+ const d = activeTextDrag;
+ const cmap = d.charMap || buildBlockCharRects(d.blockEl);
+ const idx = hitTestCharInMap(cmap, e.clientX, e.clientY);
+ if (idx === null) return;
+ const ann = (progress.textAnnotations[d.blockKey] || []).find(a => a.id === d.annId);
+ if (!ann) return;
+ const fullLen = d.fullLen || d.blockEl.textContent.length;
+ const cObj = cmap[idx];
+ const boundaryIdx = (cObj && e.clientX >= (cObj.left + cObj.right) / 2) ? (idx + 1) : idx;
+
+ if (d.mode === 'start') {
+ ann.start = Math.max(0, Math.min(ann.end - 1, boundaryIdx));
+ } else if (d.mode === 'end') {
+ ann.end = Math.min(fullLen, Math.max(ann.start + 1, Math.max(idx + 1, boundaryIdx)));
+ } else if (d.mode === 'move') {
+ const len = d.origEnd - d.origStart;
+ const maxS = Math.max(0, fullLen - len);
+ const nextS = Math.max(0, Math.min(maxS, idx - d.grabOffset));
+ ann.start = nextS;
+ ann.end = nextS + len;
+ }
+ d.dirty = true;
+ const previewRange = buildDomRangeFromOffsets(d.blockEl, ann.start, ann.end);
+ if (previewRange) {
+ const layer = document.getElementById('liveBrushLayer');
+ const rects = Array.from(previewRange.getClientRects());
+ layer.innerHTML = rects.map(r =>
+ `<div class="live-brush-rect" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;background:rgba(37,99,235,0.28);border:2px solid #2563eb;"></div>`
+ ).join('');
+ }
+ return;
+ }
+
+ // 3) Active Apple Pencil / Mouse / Horizontal-Finger Deterministic Character-Box Swipe
+ if (activeBrushSwipe) {
+ const sw = activeBrushSwipe;
+ const dx = e.clientX - sw.startX;
+ const dy = e.clientY - sw.startY;
+ const dist = Math.hypot(dx, dy);
+
+ if (!sw.directionDecided) {
+ if (dist < 7) return;
+ // For finger touch when allowTouchBrush is OFF: vertical movement yields to page scroll; horizontal movement engages brush!
+ if (Math.abs(dy) > Math.abs(dx) * 0.95) {
+ activeBrushSwipe = null;
+ document.getElementById('liveBrushLayer').innerHTML = '';
+ return;
+ }
+ sw.directionDecided = true;
+ } else if (!sw.moved && dist < 4) {
+ return;
+ }
+
+ if (!sw.moved) {
+ sw.moved = true;
+ document.body.classList.add('brush-dragging');
+ try { sw.captureEl.setPointerCapture(sw.pointerId); sw.captured = true; } catch (_) {}
+ }
+ const hit = hitTestVisibleBlocks(sw.blocks, sw.mapsByKey, e.clientX, e.clientY);
+ if (hit) {
+ if (!sw.startHit) sw.startHit = hit;
+ sw.endHit = hit;
+ }
+ if (sw.startHit && sw.endHit) {
+ sw.lastTargets = computeTargetsFromBrushHits(sw.blocks, sw.mapsByKey, sw.startHit, sw.endHit);
+ renderLiveBrushFromTargets(sw.lastTargets, sw.mapsByKey, sw.tool);
+ }
+ }
+});
+
+function finishGlobalPointerGesture() {
+ if (activeFigEditDrag) {
+ activeFigEditDrag = null;
+ saveLocalState(true);
+ positionFloatingEditBar();
+ }
+ if (activeTextDrag) {
+ const d = activeTextDrag;
+ activeTextDrag = null;
+ document.getElementById('liveBrushLayer').innerHTML = '';
+ if (d.dirty) {
+ renderAnnotationsIntoElement(d.blockEl, d.blockKey);
+ }
+ saveLocalState(true);
+ positionFloatingEditBar();
+ }
+ if (activeBrushSwipe) {
+ const sw = activeBrushSwipe;
+ activeBrushSwipe = null;
+ document.body.classList.remove('brush-dragging');
+ if (sw.captured) {
+ try { sw.captureEl.releasePointerCapture(sw.pointerId); } catch (_) {}
+ }
+ document.getElementById('liveBrushLayer').innerHTML = '';
+ if (sw.moved && sw.lastTargets && sw.lastTargets.length) {
+ if (sw.tool === 'eraser') clearAnnotationsOnTargets(sw.lastTargets);
+ else applyAnnotationsToTargets(sw.tool, sw.lastTargets);
+ }
+ }
+}
+window.addEventListener('pointerup', finishGlobalPointerGesture);
+window.addEventListener('pointercancel', finishGlobalPointerGesture);
+
+// Tap outside editing mask exits Edit Mode cleanly
+document.addEventListener('pointerdown', e => {
+ if (!state.editingFigOccId && !state.editingTextAnn) return;
+ if (e.target.closest('.occ-box.editing, .u-ann.editing-ann, .t-handle, #floatingEditBar')) return;
+ exitAllEditModes();
+});
+
+// ==================== LEFT FIGURE CANVAS DRAWING (APPLE PENCIL + MOUSE + OPTIONAL TOUCH) ====================
+function initInkCanvas() {
+ const cvs = document.getElementById('figInkCanvas');
+ let drawing = false, curPts = [], occStart = null;
+
+ // Prevent iPadOS Safari from hijacking Apple Pencil strokes into scroll/pointercancel!
+ cvs.addEventListener('touchstart', e => {
+ const t = e.touches && e.touches[0];
+ const isStylus = t && t.touchType === 'stylus';
+ if (isStylus || state.allowTouchDraw) {
+ e.preventDefault();
+ }
+ }, { passive: false });
+
+ cvs.addEventListener('pointerdown', e => {
+ exitAllEditModes();
+ const canDraw = (e.pointerType === 'pen') || (e.pointerType === 'mouse') || state.allowTouchDraw;
+ if (!canDraw) return;
+ e.preventDefault();
+ try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
+ const rect = cvs.getBoundingClientRect();
+ const nx = (e.clientX - rect.left) / rect.width;
+ const ny = (e.clientY - rect.top) / rect.height;
+ drawing = true;
+ if (state.pencilTool === 'occlude') occStart = { x: nx, y: ny };
+ else if (state.pencilTool === 'eraser') eraseNear(nx, ny);
+ else curPts = [[nx, ny]];
+ });
+
+ cvs.addEventListener('pointermove', e => {
+ if (!drawing) return;
+ e.preventDefault();
+ const rect = cvs.getBoundingClientRect();
+ const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+ const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+ if (state.pencilTool === 'occlude' && occStart) {
+ redrawInk();
+ const ctx = cvs.getContext('2d');
+ ctx.save();
+ ctx.fillStyle = 'rgba(30, 41, 59, 0.58)';
+ ctx.strokeStyle = '#f59e0b';
+ ctx.lineWidth = 2 * window.devicePixelRatio;
+ ctx.fillRect(occStart.x*cvs.width, occStart.y*cvs.height, (nx-occStart.x)*cvs.width, (ny-occStart.y)*cvs.height);
+ ctx.strokeRect(occStart.x*cvs.width, occStart.y*cvs.height, (nx-occStart.x)*cvs.width, (ny-occStart.y)*cvs.height);
+ ctx.restore();
+ } else if (state.pencilTool === 'eraser') {
+ eraseNear(nx, ny);
+ } else {
+ curPts.push([nx, ny]);
+ redrawInk(curPts);
+ }
+ });
+
+ const endDraw = (e) => {
+ if (!drawing) return;
+ drawing = false;
+ const rect = cvs.getBoundingClientRect();
+ const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+ const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+ if (state.pencilTool === 'occlude' && occStart && state.activeFigId) {
+ const x = Math.min(occStart.x, nx) * 100, y = Math.min(occStart.y, ny) * 100;
+ const w = Math.abs(nx - occStart.x) * 100, h = Math.abs(ny - occStart.y) * 100;
+ if (w > 1.2 && h > 1.0) {
+ if (!progress.customOcclusions[state.activeFigId]) progress.customOcclusions[state.activeFigId] = [];
+ const newId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2,5);
+ delete state.translucentIds['fo:' + newId];
+ progress.customOcclusions[state.activeFigId].push({
+ id: newId, x: +x.toFixed(2), y: +y.toFixed(2), w: +w.toFixed(2), h: +h.toFixed(2)
+ });
+ saveLocalState(true);
+ renderUserFigureOcclusions();
+ }
+ occStart = null;
+ redrawInk();
+ } else if (curPts.length > 1 && state.activeFigId) {
+ const k = 'fig:' + state.activeFigId;
+ if (!progress.inkStrokes[k]) progress.inkStrokes[k] = [];
+ progress.inkStrokes[k].push({ tool: state.pencilTool, pts: curPts.map(p => [+p[0].toFixed(4), +p[1].toFixed(4)]) });
+ curPts = [];
+ saveLocalState(true);
+ redrawInk();
+ }
+ };
+ cvs.addEventListener('pointerup', endDraw);
+ cvs.addEventListener('pointercancel', () => { drawing = false; occStart = null; curPts = []; redrawInk(); });
+}
+
+function eraseNear(nx, ny) {
+ if (!state.activeFigId) return;
+ const k = 'fig:' + state.activeFigId;
+ progress.inkStrokes[k] = (progress.inkStrokes[k] || []).filter(st => !st.pts.some(p => Math.hypot(p[0]-nx, p[1]-ny) < 0.035));
+ saveLocalState(true);
+ redrawInk();
+}
+
+function resizeInkCanvas() {
+ const img = document.getElementById('activeFigImg');
+ const cvs = document.getElementById('figInkCanvas');
+ if (!img || !cvs) return;
+ const r = img.getBoundingClientRect();
+ if (r.width > 0 && r.height > 0) {
+ cvs.width = r.width * window.devicePixelRatio;
+ cvs.height = r.height * window.devicePixelRatio;
+ redrawInk();
+ }
+}
+window.addEventListener('resize', () => { resizeInkCanvas(); positionFloatingEditBar(); });
+
+function redrawInk(livePts) {
+ const cvs = document.getElementById('figInkCanvas');
+ if (!cvs) return;
+ const ctx = cvs.getContext('2d');
+ ctx.clearRect(0, 0, cvs.width, cvs.height);
+ if (!state.activeFigId) return;
+ const strokes = [...(progress.inkStrokes['fig:' + state.activeFigId] || [])];
+ if (livePts && livePts.length > 1) strokes.push({ tool: state.pencilTool, pts: livePts });
+ strokes.forEach(st => {
+ ctx.save();
+ ctx.lineCap = 'round';
+ ctx.lineJoin = 'round';
+ ctx.strokeStyle = st.tool === 'hl' ? 'rgba(250, 204, 21, 0.42)' : '#ef4444';
+ ctx.lineWidth = (st.tool === 'hl' ? 14 : 2.4) * window.devicePixelRatio;
+ ctx.beginPath();
+ st.pts.forEach((p, idx) => {
+ const px = p[0] * cvs.width, py = p[1] * cvs.height;
+ if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+ });
+ ctx.stroke();
+ ctx.restore();
+ });
+}
+
+function clearCurrentInk() {
+ if (!state.activeFigId) return;
+ exitAllEditModes();
+ const hasInk = (progress.inkStrokes['fig:' + state.activeFigId] || []).length > 0;
+ const hasOcc = (progress.customOcclusions[state.activeFigId] || []).length > 0;
+ if (!hasInk && !hasOcc) { showToast('이 도판에 저장된 필기나 가림막이 없습니다.'); return; }
+ if (hasInk && hasOcc) {
+ if (confirm('현재 도판의 [펜 필기]와 [도판 가림막]을 모두 지울까요?\n(취소를 누르면 펜 필기만 지웁니다)')) {
+ delete progress.inkStrokes['fig:' + state.activeFigId];
+ delete progress.customOcclusions[state.activeFigId];
+ } else {
+ delete progress.inkStrokes['fig:' + state.activeFigId];
+ }
+ } else if (hasOcc) {
+ if (!confirm('현재 도판에 만든 가림막 박스를 모두 지울까요?')) return;
+ delete progress.customOcclusions[state.activeFigId];
+ } else {
+ delete progress.inkStrokes['fig:' + state.activeFigId];
+ }
+ saveLocalState(true);
+ renderUserFigureOcclusions();
+ redrawInk();
+}
+
+// ==================== CBT-SHARED ACCOUNT AUTH & SYNC ====================
+function openAccountModal() {
+ document.getElementById('inputApiUrl').value = getEffectiveApiUrl();
+ updateAccountButtonUi();
+ switchAccountModalTab(currentUser ? 'my' : 'switch');
+ document.getElementById('settingsModal').classList.add('open');
+}
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function switchAccountModalTab(which) {
+ const isMy = which === 'my';
+ document.getElementById('mTabMyAcct').classList.toggle('active', isMy);
+ document.getElementById('mTabSwitch').classList.toggle('active', !isMy);
+ document.getElementById('paneMyAcct').style.display = isMy ? 'block' : 'none';
+ document.getElementById('paneSwitchAcct').style.display = isMy ? 'none' : 'block';
+}
+function setAuthMode(mode) {
+ state.authMode = mode;
+ document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+ document.getElementById('tabRegister').classList.toggle('active', mode === 'register');
+ document.getElementById('nickWrap').style.display = mode === 'register' ? 'block' : 'none';
+ document.getElementById('btnSubmitAuth').textContent = mode === 'register'
+ ? '✨ 공용 계정 가입 (CBT · 학습사이트 동시 사용)'
+ : '🔑 로그인하고 읽던 위치 불러오기';
+}
+async function postToGas(payload) {
+ const url = getEffectiveApiUrl();
+ if (!url) throw new Error('클라우드 동기화 서버 URL이 설정되지 않았습니다.');
+ const res = await fetch(url, {
+ method: 'POST',
+ headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+ body: JSON.stringify(payload),
+ redirect: 'follow'
+ });
+ return await res.json();
+}
+function mergeIncomingProgress(incomingProg, preferCloudPosition) {
+ if (!incomingProg) return;
+ const localTs = Number(progress.updatedAt || 0);
+ const cloudTs = Number(incomingProg.updatedAt || 0);
+ const localIsNewer = !preferCloudPosition && (localTs > cloudTs) && (localTs > 0);
+
+ const localPos = progress.lastPosition;
+ const cloudPos = incomingProg.lastPosition;
+ let chosenPos = localPos || cloudPos || null;
+ if (preferCloudPosition && cloudPos) chosenPos = cloudPos;
+ else if (localPos && cloudPos) chosenPos = (cloudPos.updatedAt || 0) >= (localPos.updatedAt || 0) ? cloudPos : localPos;
+
+ if (localIsNewer) {
+ // Local state has newer edits/deletions not yet flushed to cloud; keep local collections authoritative
+ progress.lastPosition = chosenPos;
+ return;
+ }
+
+ const hasLocalData = Object.keys(progress.textAnnotations || {}).length > 0 || Object.keys(progress.customOcclusions || {}).length > 0;
+ if (cloudTs > 0 || preferCloudPosition || !hasLocalData) {
+ progress = {
+ updatedAt: Math.max(localTs, cloudTs),
+ customOcclusions: { ...(incomingProg.customOcclusions||{}) },
+ inkStrokes: { ...(incomingProg.inkStrokes||{}) },
+ textAnnotations: { ...(incomingProg.textAnnotations||{}) },
+ lastPosition: chosenPos,
+ memos: { ...(incomingProg.memos||{}) },
+ wrongNotes: { ...(incomingProg.wrongNotes||{}) },
+ bookmarks: { ...(incomingProg.bookmarks||{}) }
+ };
+ } else {
+ progress = {
+ updatedAt: Math.max(localTs, cloudTs),
+ customOcclusions: { ...(progress.customOcclusions||{}), ...(incomingProg.customOcclusions||{}) },
+ inkStrokes: { ...(progress.inkStrokes||{}), ...(incomingProg.inkStrokes||{}) },
+ textAnnotations: { ...(progress.textAnnotations||{}), ...(incomingProg.textAnnotations||{}) },
+ lastPosition: chosenPos,
+ memos: { ...(progress.memos||{}), ...(incomingProg.memos||{}) },
+ wrongNotes: { ...(progress.wrongNotes||{}), ...(incomingProg.wrongNotes||{}) },
+ bookmarks: { ...(progress.bookmarks||{}), ...(incomingProg.bookmarks||{}) }
+ };
+ }
+}
+async function submitAuth() {
+ const urlInp = document.getElementById('inputApiUrl').value.trim();
+ if (urlInp && urlInp !== config.apiUrl) {
+ config.apiUrl = urlInp;
+ try { localStorage.setItem(LS_CFG, JSON.stringify(config)); } catch(e) {}
+ }
+ const userId = document.getElementById('authUserId').value.trim();
+ const pw = document.getElementById('authPw').value;
+ const nickname = document.getElementById('authNick').value.trim() || userId;
+ if (userId.length < 2 || !pw) { showToast('아이디(2자 이상)와 비밀번호를 입력해 주세요.'); return; }
+
+ try {
+ const pwHash = sha256HexSync(pw);
+ showToast(state.authMode === 'register' ? '공용 계정 생성 중...' : '로그인 및 학습 위치 불러오는 중...');
+ const data = await postToGas({ app: 'robbins', action: state.authMode, userId, pwHash, nickname, progress });
+ if (!data.ok) { showToast('⚠️ ' + (data.error || '인증에 실패했습니다.')); return; }
+
+ serverIsUnifiedV3 = (data.serverType === 'robbins_cbt_unified_v3');
+ const incomingProg = serverIsUnifiedV3 ? (data.progress || {}) : ((data.data && data.data.robbinsProgress) ? data.data.robbinsProgress : {});
+ if (!serverIsUnifiedV3 && data.data) legacyCbtSnapshot = data.data;
+
+ currentUser = { id: data.user.id, nickname: data.user.nickname, pwHash };
+ try { localStorage.setItem(LS_USER, JSON.stringify(currentUser)); } catch(e) {}
+
+ mergeIncomingProgress(incomingProg, true);
+ saveLocalState(false);
+ document.getElementById('authPw').value = '';
+
+ if (serverIsUnifiedV3) await syncFromDrive(true);
+ const resumed = restoreLastPosition();
+ updateAccountButtonUi();
+ switchAccountModalTab('my');
+ closeSettings();
+ if (resumed) showToast(`📖 ${currentUser.nickname} 님, 이전에 읽던 ${state.activePageIndex + 1}페이지에서 이어서 시작합니다.`);
+ else showToast(`✅ ${currentUser.nickname} 님 로그인 완료!`);
+ } catch (err) {
+ showToast('⚠️ ' + err.message);
+ }
+}
+async function pushCloudProgress(manual = false) {
+ if (!currentUser || !getEffectiveApiUrl()) return;
+ try {
+ const payload = serverIsUnifiedV3
+ ? { app: 'robbins', action: 'sync', userId: currentUser.id, pwHash: currentUser.pwHash, nickname: currentUser.nickname, progress }
+ : { action: 'sync', userId: currentUser.id, pwHash: currentUser.pwHash, nickname: currentUser.nickname, data: { ...(legacyCbtSnapshot || {}), robbinsProgress: progress } };
+ const data = await postToGas(payload);
+ if (data.ok && manual) showToast('☁️ 클라우드에 학습 위치와 필기가 저장되었습니다.');
+ } catch (e) {
+ if (manual) showToast('동기화 실패: 네트워크 또는 서버 URL을 확인하세요.');
+ }
+}
+async function pullCloudProgressSilent() {
+ if (!currentUser || !getEffectiveApiUrl()) return false;
+ try {
+ const data = await postToGas({ app: 'robbins', action: 'login', userId: currentUser.id, pwHash: currentUser.pwHash });
+ if (data.ok) {
+ serverIsUnifiedV3 = (data.serverType === 'robbins_cbt_unified_v3');
+ const incoming = serverIsUnifiedV3 ? (data.progress || {}) : ((data.data && data.data.robbinsProgress) ? data.data.robbinsProgress : {});
+ if (!serverIsUnifiedV3 && data.data) legacyCbtSnapshot = data.data;
+ mergeIncomingProgress(incoming, false);
+ saveLocalState(false);
+ return true;
+ }
+ } catch (_) {}
+ return false;
+}
+function logoutAccount() {
+ currentUser = null;
+ legacyCbtSnapshot = null;
+ try { localStorage.removeItem(LS_USER); } catch(e) {}
+ updateAccountButtonUi();
+ switchAccountModalTab('switch');
+ showToast('로그아웃되었습니다.');
+}
+function exportProgressJson() {
+ const blob = new Blob([JSON.stringify({ progress, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+ const a = document.createElement('a');
+ a.href = URL.createObjectURL(blob);
+ a.download = `robbins_progress_${currentUser ? currentUser.id : 'local'}.json`;
+ a.click();
+}
+async function importProgressJson(file) {
+ if (!file) return;
+ try {
+ const obj = JSON.parse(await file.text());
+ mergeIncomingProgress(obj.progress || obj, true);
+ saveLocalState(true);
+ restoreLastPosition();
+ showToast('✅ 학습기록 JSON 복원 완료!');
+ } catch (e) {
+ showToast('JSON 파일 형식이 올바르지 않습니다.');
+ }
+}
+
+// ==================== PACKS, PAGINATION & RESUME READING ====================
+function getActivePack() {
+ return state.packs.find(p => p.packId === state.activePackId) || state.packs[0] || STARTER_PACK;
+}
+function mergePacks(newPacks, silentPreservePos = false) {
+ const map = {};
+ state.packs.forEach(p => { if (p.packId !== 'starter_guide') map[p.packId] = p; });
+ newPacks.forEach(p => { if (p && p.packId) map[p.packId] = p; });
+ const list = Object.values(map).sort((a,b) => (a.packOrder||0) - (b.packOrder||0));
+ state.packs = list.length ? list : [STARTER_PACK];
+ try { localStorage.setItem(LS_PACKS, JSON.stringify(list)); } catch(e) {}
+
+ if (!state.activePackId || state.activePackId === 'starter_guide' || !map[state.activePackId]) {
+ state.activePackId = state.packs[0].packId;
+ state.activePageIndex = 0;
+ }
+ populatePackSelect();
+ if (!silentPreservePos) {
+ if (!restoreLastPosition()) selectPack(state.activePackId, state.activePageIndex, false);
+ }
+}
+function populatePackSelect() {
+ const sel = document.getElementById('packSelect');
+ sel.innerHTML = state.packs.map(p => `<option value="${escapeHtml(p.packId)}" ${p.packId===state.activePackId?'selected':''}>${escapeHtml(p.chapterTitle)} · ${escapeHtml(p.partTitle)}</option>`).join('');
+}
+function restoreLastPosition() {
+ const lp = progress.lastPosition;
+ if (!lp || !lp.packId) return false;
+ const targetPack = state.packs.find(p => p.packId === lp.packId);
+ if (!targetPack || targetPack.packId === 'starter_guide') return false;
+ let idx = 0;
+ if (lp.cardId && Array.isArray(targetPack.cards)) {
+ const found = targetPack.cards.findIndex(c => c.cardId === lp.cardId);
+ if (found >= 0) idx = found;
+ else if (typeof lp.pageIndex === 'number') idx = Math.min(targetPack.cards.length - 1, Math.max(0, lp.pageIndex));
+ }
+ selectPack(targetPack.packId, idx, false);
+ return idx > 0 || state.packs[0]?.packId !== targetPack.packId;
+}
+function recordLastPosition() {
+ const pack = getActivePack();
+ if (!pack || pack.packId === 'starter_guide') return;
+ const card = (pack.cards || [])[state.activePageIndex];
+ progress.lastPosition = {
+ packId: pack.packId,
+ cardId: card ? card.cardId : null,
+ pageIndex: state.activePageIndex,
+ updatedAt: Date.now()
+ };
+ saveLocalState(true);
+}
+function selectPack(packId, pageIdx = 0, userInitiated = false) {
+ exitAllEditModes();
+ state.activePackId = packId;
+ populatePackSelect();
+ const pack = getActivePack();
+ const maxIdx = Math.max(0, (pack.cards || []).length - 1);
+ state.activePageIndex = Math.min(maxIdx, Math.max(0, pageIdx));
+ state.ddxSelected = [];
+ syncFigToCurrentPage();
+ renderActiveTab();
+ if (userInitiated) recordLastPosition();
+}
+function goToPage(idx, userInitiated = true) {
+ exitAllEditModes();
+ const pack = getActivePack();
+ const cards = pack.cards || [];
+ if (!cards.length) return;
+ state.activePageIndex = Math.max(0, Math.min(cards.length - 1, idx));
+ state.cardTransOpen = false;
+ syncFigToCurrentPage();
+ renderLectureTab();
+ const stage = document.getElementById('pageStage');
+ if (stage) stage.scrollTop = 0;
+ if (userInitiated) recordLastPosition();
+}
+function stepPage(delta) {
+ const pack = getActivePack();
+ const cards = pack.cards || [];
+ const next = state.activePageIndex + delta;
+ if (next >= 0 && next < cards.length) {
+ goToPage(next, true);
+ } else if (next >= cards.length) {
+ const curPackIdx = state.packs.findIndex(p => p.packId === pack.packId);
+ if (curPackIdx >= 0 && curPackIdx + 1 < state.packs.length) {
+ selectPack(state.packs[curPackIdx + 1].packId, 0, true);
+ showToast('📘 다음 파트 첫 문단으로 이동했습니다.');
+ }
+ } else if (next < 0) {
+ const curPackIdx = state.packs.findIndex(p => p.packId === pack.packId);
+ if (curPackIdx > 0) {
+ const prevPack = state.packs[curPackIdx - 1];
+ selectPack(prevPack.packId, Math.max(0, (prevPack.cards || []).length - 1), true);
+ showToast('📘 이전 파트 마지막 문단으로 이동했습니다.');
+ }
+ }
+}
+document.addEventListener('keydown', e => {
+ if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+ const activeTab = document.querySelector('.tab-btn.active')?.dataset.tab;
+ if (activeTab === 'lecture') {
+ if (e.key === 'ArrowLeft') { e.preventDefault(); stepPage(-1); }
+ else if (e.key === 'ArrowRight') { e.preventDefault(); stepPage(1); }
+ else if (e.key === 'Escape') { exitAllEditModes(); setTextBrushTool(null); }
+ }
+});
+function syncFigToCurrentPage() {
+ const pack = getActivePack();
+ const card = (pack.cards || [])[state.activePageIndex];
+ if (card && Array.isArray(card.figIds) && card.figIds.length) {
+ state.activeFigId = card.figIds[0];
+ state.captionPeeked = false;
+ } else if (!state.activeFigId || !(pack.figures || {})[state.activeFigId]) {
+ state.activeFigId = Object.keys(pack.figures || {})[0] || null;
+ }
+}
+async function loadLocalFiles(files) {
+ const loaded = [];
+ for (const f of files) {
+ try {
+ const obj = JSON.parse(await f.text());
+ if (Array.isArray(obj.packs)) loaded.push(...obj.packs);
+ else if (obj.packId) loaded.push(obj);
+ } catch (err) {
+ showToast('JSON 파싱 오류: ' + f.name);
+ }
+ }
+ if (loaded.length) {
+ mergePacks(loaded, false);
+ showToast(`✅ ${loaded.length}개 학습 패키지 로드 완료`);
+ }
+}
+async function pingServer() {
+ const inp = document.getElementById('inputApiUrl').value.trim();
+ const url = inp || getEffectiveApiUrl();
+ if (!url) { showToast('서버 URL을 입력해 주세요.'); return; }
+ try {
+ const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=ping');
+ const d = await r.json();
+ if (d.ok) showToast(`🔌 서버 연결 정상! (공유 계정 ${d.sharedUsersCount}명 · 단원 팩 ${d.packCount}개)`);
+ else showToast('⚠️ 응답 오류: ' + (d.error || '확인 필요'));
+ } catch (e) {
+ showToast('⚠️ 연결 실패: 배포 권한이 [모든 사용자]인지 확인하세요.');
+ }
+}
+function saveApiUrlAndTest() {
+ config.apiUrl = document.getElementById('inputApiUrl').value.trim();
+ try { localStorage.setItem(LS_CFG, JSON.stringify(config)); } catch(e) {}
+ if (getEffectiveApiUrl()) syncFromDrive(false);
+}
+function resetDefaultApiUrl() {
+ config.apiUrl = DEFAULT_SYNC_API_URL;
+ document.getElementById('inputApiUrl').value = DEFAULT_SYNC_API_URL;
+ try { localStorage.setItem(LS_CFG, JSON.stringify(config)); } catch(e) {}
+ showToast('↺ 기본 내장 서버로 복원되었습니다.');
+ syncFromDrive(false);
+}
+async function syncFromDrive(silent = false) {
+ const url = getEffectiveApiUrl();
+ if (!url) { if (!silent) openAccountModal(); return false; }
+ if (!silent) showToast('🔄 구글 드라이브에서 최신 단원을 불러오는 중...');
+ try {
+ const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=packs');
+ const data = await res.json();
+ if (data.ok && Array.isArray(data.packs) && data.packs.length) {
+ mergePacks(data.packs, silent);
+ if (!silent) showToast(`✅ 드라이브 단원 동기화 완료 (${data.packs.length}개 패키지)`);
+ return true;
+ }
+ } catch (err) {
+ if (!silent) showToast('서버 연결 실패: 네트워크 또는 서버 설정을 확인하세요.');
+ }
+ return false;
+}
+
+// ==================== LEFT FIGURE BOARD ====================
+async function loadDriveImage(imgEl, figKey, figObj) {
+ if (!figObj) { imgEl.src = ''; return; }
+ const cacheKey = figObj.id || figObj.file || figKey;
+ imgEl.dataset.targetKey = cacheKey;
+ const cached = await getCachedImg(cacheKey);
+ if (cached) { imgEl.src = cached; return; }
+
+ const url = getEffectiveApiUrl();
+ if (url) {
+ try {
+ const q = figObj.id ? ('id=' + encodeURIComponent(figObj.id)) : ('file=' + encodeURIComponent(figObj.file || (figKey + '.jpg')));
+ const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=img&' + q);
+ const d = await r.json();
+ if (d.ok && d.dataUrl) {
+ setCachedImg(cacheKey, d.dataUrl);
+ if (imgEl.dataset.targetKey === cacheKey) imgEl.src = d.dataUrl;
+ return;
+ }
+ } catch (_) {}
+ }
+ if (figObj.id) {
+ imgEl.onerror = () => {
+ if (!imgEl.src.includes('thumbnail')) imgEl.src = `https://drive.google.com/thumbnail?id=${figObj.id}&sz=w1800`;
+ };
+ imgEl.src = `https://lh3.googleusercontent.com/d/${figObj.id}=w1800`;
+ }
+}
+
+function renderLeftBoard() {
+ const pack = getActivePack();
+ const figs = pack.figures || {};
+ const figKeys = Object.keys(figs);
+ document.getElementById('figThumbs').innerHTML = figKeys.map(fid => {
+ const f = figs[fid];
+ return `<button class="fig-pill ${fid===state.activeFigId?'active':''}" onclick="setActiveFig('${fid}')">${escapeHtml(f.label || fid)}</button>`;
+ }).join('');
+
+ const cur = figs[state.activeFigId];
+ const wrap = document.getElementById('figWrap');
+ const capBox = document.getElementById('figCaptionBox');
+ const tblBox = document.getElementById('htmlTableContainer');
+
+ if (!cur) {
+ wrap.style.display = 'none';
+ tblBox.style.display = 'none';
+ capBox.className = 'caption-box';
+ capBox.textContent = '이 문단에 연결된 도판이 없습니다.';
+ return;
+ }
+
+ wrap.style.display = 'inline-block';
+ wrap.classList.toggle('zoomed', state.figZoomed);
+ loadDriveImage(document.getElementById('activeFigImg'), state.activeFigId, cur);
+
+ const figExamBar = document.getElementById('figExamBar');
+ if (figExamBar) {
+ const rq = Array.isArray(cur.relatedQids) ? cur.relatedQids : [];
+ if (rq.length || cur.examBadge) {
+ const badgeTxt = cur.examBadge || ('관련 기출문제 (' + rq.join(', ') + ')');
+ figExamBar.style.display = 'block';
+ figExamBar.innerHTML = rq.length
+ ? `<button class="fig-exam-pill" onclick="openBoardExamModal(${JSON.stringify(rq).replace(/"/g, '&quot;')})"><span>🎯 ${escapeHtml(badgeTxt)}</span><span>문제 보기 ▸</span></button>`
+ : `<div class="fig-exam-pill" style="cursor:default;"><span>🎯 ${escapeHtml(badgeTxt)}</span></div>`;
+ } else {
+ figExamBar.style.display = 'none';
+ figExamBar.innerHTML = '';
+ }
+ }
+
+ if (cur.htmlTable) {
+ tblBox.style.display = 'block';
+ const ths = cur.htmlTable.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('');
+ const trs = cur.htmlTable.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td data-ann-block="tbl:${pack.packId}:${state.activeFigId}:${ri}:${ci}">${formatBodyHtml(c)}</td>`).join('')}</tr>`).join('');
+ tblBox.innerHTML = `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+ tblBox.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
+ } else {
+ tblBox.style.display = 'none';
+ }
+
+ if (state.blindCaption && !state.captionPeeked) {
+ capBox.className = 'caption-box blind';
+ capBox.innerHTML = '🙈 주석 숨김 모드 — 도판을 먼저 확인한 뒤 탭하면 주석이 펼쳐집니다.';
+ } else {
+ capBox.className = 'caption-box';
+ const headTitle = [cur.label, cur.title].filter(Boolean).join(' · ');
+ capBox.innerHTML = `<div style="font-weight:700;color:#ffffff;margin-bottom:5px;">${escapeHtml(headTitle)}</div><div>${formatCaptionHtml(cur.captionKo || '')}</div>`;
+ }
+
+ renderUserFigureOcclusions();
+ resizeInkCanvas();
+}
+
+// ==================== RENDER TABS ====================
+function renderLectureTab() {
+ const pack = getActivePack();
+ renderLeftBoard();
+
+ const cards = pack.cards || [];
+ const total = cards.length;
+ if (!total) {
+ document.getElementById('pageStage').innerHTML = '<div class="page-card">수록된 문단이 없습니다.</div>';
+ return;
+ }
+ if (state.activePageIndex >= total) state.activePageIndex = total - 1;
+ const idx = state.activePageIndex;
+ const c = cards[idx];
+
+ const curPackIdx = state.packs.findIndex(p => p.packId === pack.packId);
+ document.getElementById('btnPrevTop').disabled = (idx === 0 && curPackIdx <= 0);
+ document.getElementById('btnNextTop').disabled = (idx === total - 1 && (curPackIdx < 0 || curPackIdx >= state.packs.length - 1));
+
+ const jumpSel = document.getElementById('pageJumpSelect');
+ jumpSel.innerHTML = cards.map((item, i) =>
+ `<option value="${i}" ${i === idx ? 'selected' : ''}>${i + 1} / ${total} 페이지 · #${String(i + 1).padStart(2, '0')} ${escapeHtml(item.title)}</option>`
+ ).join('');
+ document.getElementById('pagerProgBar').style.width = (((idx + 1) / total) * 100).toFixed(1) + '%';
+
+ const fBtns = (c.figIds || []).map(fid => {
+ const fl = (pack.figures && pack.figures[fid]) ? pack.figures[fid].label : fid;
+ const isCur = fid === state.activeFigId;
+ return `<button class="ref-btn" style="${isCur?'border-color:#2563eb;color:#1d4ed8;background:#eff6ff;':''}" onclick="setActiveFig('${fid}')">🖼 ${escapeHtml(fl)}</button>`;
+ }).join('');
+
+ const memo = progress.memos[c.cardId] || '';
+ const showTrans = state.globalTrans || state.cardTransOpen;
+
+ const relQids = Array.isArray(c.relatedQids) ? c.relatedQids.filter(q => (pack.boardQuestions || {})[q]) : [];
+ let examYearsLabel = '';
+ if (relQids.length) {
+ examYearsLabel = relQids.map(qid => (pack.boardQuestions[qid]?.years || qid)).join(' · ');
+ }
+ const qidsAttr = JSON.stringify(relQids).replace(/"/g, '&quot;');
+ const topExamBtn = relQids.length
+ ? `<button class="btn-exam-q" onclick="openBoardExamModal(${qidsAttr})">🎯 관련 기출문제 (${escapeHtml(examYearsLabel)})</button>`
+ : '';
+
+ const examCalloutHtml = (c.examSummary || relQids.length) ? `
+ <div class="exam-point-box">
+ <div class="exam-point-head">
+ <span class="exam-point-label">📌 전문의시험 기출 포인트${examYearsLabel ? ' · ' + escapeHtml(examYearsLabel) : ''}</span>
+ ${relQids.length ? `<button class="btn-exam-q" onclick="openBoardExamModal(${qidsAttr})">실제 기출문제 풀어보기 ▸</button>` : ''}
+ </div>
+ ${c.examSummary ? `<div class="exam-point-body" data-ann-block="c:${c.cardId}:exam">${formatBodyHtml(c.examSummary)}</div>` : ''}
+ </div>` : '';
+
+ const bulletsHtml = (c.summaryBullets || []).map((b, bi) =>
+ `<li data-ann-block="c:${c.cardId}:b:${bi}">${formatBodyHtml(b)}</li>`
+ ).join('');
+
+ const expHtml = (c.explanationParagraphs || []).map((p, pi) =>
+ `<p class="exp-p" data-ann-block="c:${c.cardId}:p:${pi}">${formatBodyHtml(p)}</p>`
+ ).join('');
+
+ const hasNextPack = curPackIdx >= 0 && curPackIdx + 1 < state.packs.length;
+ const nextLabel = (idx < total - 1) ? `다음 문단 (${idx + 2}/${total}) ▶` : (hasNextPack ? '다음 파트 첫 문단 ▶' : '마지막 문단');
+
+ const stage = document.getElementById('pageStage');
+ stage.innerHTML = `
+ <article class="page-card">
+ ${c.section ? `<div class="page-sec-tag">${escapeHtml(c.section)}</div>` : ''}
+ <h2 class="page-title"><span style="color:var(--muted);font-size:15px;margin-right:6px;">#${String(idx + 1).padStart(2, '0')}</span>${escapeHtml(c.title)}</h2>
+ <div class="ref-links">
+ ${fBtns}
+ <button class="ref-btn" onclick="toggleSingleCardTrans()">📖 교재 국문 직역 ${showTrans ? '▲' : '▾'}</button>
+ ${topExamBtn}
+ <button class="ref-btn" onclick="editMemo('${c.cardId}')">📝 메모</button>
+ </div>
+
+ <div class="trans-box ${showTrans ? 'open' : ''}" id="pageTransBox">
+ <span class="trans-label">교재 국문 직역본 (원문 100% 대응 · 의학용어 원어 유지)</span>
+ <div data-ann-block="c:${c.cardId}:trans">${formatBodyHtml(c.translationKo || '')}</div>
+ </div>
+
+ ${examCalloutHtml}
+ ${c.intro ? `<div class="intro-line" data-ann-block="c:${c.cardId}:intro">${formatBodyHtml(c.intro)}</div>` : ''}
+ ${bulletsHtml ? `<div class="sum-box"><ul>${bulletsHtml}</ul></div>` : ''}
+ ${expHtml}
+ ${memo ? `<div class="memo-area"><div class="memo-note">📌 <b>내 메모:</b> ${escapeHtml(memo)}</div></div>` : ''}
+
+ <div class="page-footer-nav">
+ <button class="pager-btn" onclick="stepPage(-1)" ${(idx === 0 && curPackIdx <= 0) ? 'disabled' : ''}>◀ 이전 문단</button>
+ <span style="font-size:12.5px;color:var(--muted);font-weight:700;">${idx + 1} / ${total} 페이지</span>
+ <button class="pager-btn" onclick="stepPage(1)" ${(idx === total - 1 && !hasNextPack) ? 'disabled' : ''}>${nextLabel}</button>
+ </div>
+ </article>
+ `;
+
+ stage.querySelectorAll('[data-ann-block]').forEach(el => {
+ renderAnnotationsIntoElement(el, el.dataset.annBlock);
+ });
+ updateMaskButtonsUi();
+}
+
+function setActiveFig(fid) {
+ exitAllEditModes();
+ state.activeFigId = fid;
+ state.captionPeeked = false;
+ renderLeftBoard();
+}
+
+function toggleSingleCardTrans() {
+ state.cardTransOpen = !state.cardTransOpen;
+ const box = document.getElementById('pageTransBox');
+ if (box) {
+ const isOpen = state.globalTrans || state.cardTransOpen;
+ box.classList.toggle('open', isOpen);
+ if (isOpen) {
+ box.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
+ }
+ }
+}
+
+// ==================== INTERACTIVE RELATED PAST BOARD EXAM MODAL ====================
+function findBoardQuestionById(qid) {
+ for (const p of state.packs) {
+ if (p.boardQuestions && p.boardQuestions[qid]) return p.boardQuestions[qid];
+ }
+ return null;
+}
+
+function openBoardExamModal(qids) {
+ exitAllEditModes();
+ const list = (Array.isArray(qids) ? qids : [qids]).filter(id => findBoardQuestionById(id));
+ if (!list.length) {
+ window.open(CBT_SITE_URL, '_blank');
+ return;
+ }
+ state.boardModalQids = list;
+ renderBoardExamModalContent();
+ document.getElementById('boardExamModal').classList.add('open');
+}
+
+function closeBoardExamModal() {
+ document.getElementById('boardExamModal').classList.remove('open');
+}
+
+function renderBoardExamModalContent() {
+ const body = document.getElementById('boardExamModalBody');
+ const qids = state.boardModalQids || [];
+ document.getElementById('boardExamModalTitle').textContent = `🎯 관련 전문의시험 실제 기출문제 (${qids.length}문항)`;
+
+ body.innerHTML = qids.map((qid, idx) => {
+ const q = findBoardQuestionById(qid);
+ if (!q) return '';
+ const isMulti = !!q.isRType || (q.requiredCount && q.requiredCount > 1);
+ const ansArr = Array.isArray(q.answers) ? q.answers.map(Number) : [Number(q.answers || 1)];
+ const pickedRaw = state.boardModalPicks[qid];
+ const pickedArr = isMulti ? (Array.isArray(pickedRaw) ? pickedRaw : []) : (pickedRaw ? [pickedRaw] : []);
+ const revealed = isMulti ? !!state.boardModalSubmitted[qid] : (pickedArr.length > 0 || !!state.boardModalSubmitted[qid]);
+
+ const qImgsHtml = (q.qImgs || []).map((im, ii) =>
+ `<div class="bq-img-wrap"><img data-bq-img="${escapeHtml(im.id)}" alt="${escapeHtml(im.label || '문항 자료')}"><div style="font-size:11.5px;color:var(--muted);margin-top:4px;">${escapeHtml(im.label || '')}</div></div>`
+ ).join('');
+
+ const optsHtml = (q.options || []).map((o, oi) => {
+ const num = oi + 1;
+ const isPicked = pickedArr.includes(num);
+ const isAns = ansArr.includes(num);
+ let cls = 'q-opt';
+ if (isPicked) cls += ' picked';
+ if (revealed) {
+ if (isAns) cls += ' correct';
+ else if (isPicked) cls += ' wrong';
+ }
+ const rBadge = (revealed && o.r) ? `<span class="src-badge" style="background:#fef3c7;color:#92400e;">복원 보완</span>` : '';
+ return `<div class="${cls}" onclick="onBoardModalOptionTap('${escapeHtml(qid)}', ${num}, ${isMulti})">
+ <span style="font-weight:800;min-width:22px;">${isMulti ? (isPicked ? '☑' : '☐') : (num + '.')}</span>
+ <div style="flex:1;">${escapeHtml(o.t)} ${rBadge}</div>
+ </div>`;
+ }).join('');
+
+ const expImgsHtml = revealed ? (q.expImgs || []).map(im =>
+ `<div class="bq-img-wrap"><img data-bq-img="${escapeHtml(im.id)}" alt="${escapeHtml(im.label || '해설 도판')}"><div style="font-size:11.5px;color:var(--muted);margin-top:4px;">${escapeHtml(im.label || '')}</div></div>`
+ ).join('') : '';
+
+ return `<div class="qcard" style="margin-bottom:16px;">
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+ <div>
+ <span style="background:#fee2e2;color:#991b1b;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:5px;margin-right:6px;">기출 ${escapeHtml(q.years || q.id)}</span>
+ <span style="font-size:12px;font-weight:700;color:var(--muted);">${escapeHtml(q.id)} · ${escapeHtml(q.chapterLabel || '')}</span>
+ </div>
+ <div style="display:flex;gap:5px;">
+ ${!revealed ? `<button class="chip-btn" onclick="revealBoardModalAnswer('${escapeHtml(qid)}')">${isMulti ? '채점 · 정답 보기' : '정답 바로 보기'}</button>` : `<button class="chip-btn" onclick="resetBoardModalQuestion('${escapeHtml(qid)}')">다시 풀기</button>`}
+ </div>
+ </div>
+ <div class="q-stem">${idx + 1}. ${escapeHtml(q.stem)}</div>
+ ${qImgsHtml}
+ ${optsHtml}
+ ${revealed ? `
+ <div class="q-exp">
+ <b>정답: ${ansArr.join(', ')}번</b><br>
+ ${formatBodyHtml(q.explanation || '').replace(/\n/g, '<br>')}
+ ${q.conceptsHtml ? `<div class="bq-concepts">${q.conceptsHtml}</div>` : ''}
+ ${expImgsHtml}
+ ${q.rawText ? `<details style="margin-top:8px;"><summary style="font-size:12px;font-weight:700;color:#475569;cursor:pointer;">📄 기출 복원 원문 보기</summary><div class="bq-raw">${escapeHtml(q.rawText)}</div></details>` : ''}
+ </div>
+ ` : ''}
+ </div>`;
+ }).join('');
+
+ // Load any Drive plate images inside the modal using our IndexedDB + GAS/Drive loader
+ body.querySelectorAll('img[data-bq-img]').forEach(imgEl => {
+ const fid = imgEl.getAttribute('data-bq-img');
+ if (fid) loadDriveImage(imgEl, fid, { id: fid });
+ });
+}
+
+function onBoardModalOptionTap(qid, num, isMulti) {
+ if (isMulti) {
+ if (state.boardModalSubmitted[qid]) return;
+ const cur = Array.isArray(state.boardModalPicks[qid]) ? [...state.boardModalPicks[qid]] : [];
+ const pos = cur.indexOf(num);
+ if (pos >= 0) cur.splice(pos, 1);
+ else cur.push(num);
+ state.boardModalPicks[qid] = cur;
+ const q = findBoardQuestionById(qid);
+ if (q && q.requiredCount && cur.length === q.requiredCount) {
+ state.boardModalSubmitted[qid] = true;
+ }
+ } else {
+ state.boardModalPicks[qid] = num;
+ state.boardModalSubmitted[qid] = true;
+ }
+ renderBoardExamModalContent();
+}
+
+function revealBoardModalAnswer(qid) {
+ state.boardModalSubmitted[qid] = true;
+ renderBoardExamModalContent();
+}
+
+function resetBoardModalQuestion(qid) {
+ delete state.boardModalPicks[qid];
+ delete state.boardModalSubmitted[qid];
+ renderBoardExamModalContent();
+}
+
+function editMemo(cardId) {
+ const cur = progress.memos[cardId] || '';
+ const next = prompt('이 페이지에 남길 개인 메모를 입력하세요 (비우면 삭제):', cur);
+ if (next === null) return;
+ if (next.trim()) progress.memos[cardId] = next.trim();
+ else delete progress.memos[cardId];
+ saveLocalState(true);
+ renderLectureTab();
+}
+
+// TAB 2: SUMMARY & COMPARISON TABLES
+function renderSummaryTab() {
+ const pack = getActivePack();
+ const scards = pack.summaryCards || [];
+ const ddxSets = pack.ddxSets || [];
+
+ let ddxCustomHtml = '';
+ if (scards.length >= 2) {
+ const chips = scards.map(s => {
+ const on = state.ddxSelected.includes(s.id);
+ return `<button class="chip-btn ${on?'active':''}" onclick="toggleDdxItem('${s.id}')">${on?'✓ ':''}${escapeHtml(s.entity)}</button>`;
+ }).join(' ');
+ let cmpTbl = '';
+ if (state.ddxSelected.length >= 2) {
+ const picked = scards.filter(s => state.ddxSelected.includes(s.id));
+ cmpTbl = `<table class="ddx-table">
+ <thead><tr><th>항목</th>${picked.map(p=>`<th>${escapeHtml(p.entity)}</th>`).join('')}</tr></thead>
+ <tbody>
+ <tr><td>분류</td>${picked.map(p=>`<td>${escapeHtml(p.category||'')}</td>`).join('')}</tr>
+ <tr><td>핵심 내용</td>${picked.map(p=>`<td>${formatBodyHtml(p.clinical || (p.points||[])[0] || '')}</td>`).join('')}</tr>
+ <tr><td>구조 · 특징</td>${picked.map(p=>`<td>${formatBodyHtml(p.morphology || (p.points||[])[1] || '')}</td>`).join('')}</tr>
+ <tr><td>세부 기전</td>${picked.map(p=>`<td>${formatBodyHtml(p.ihcMolecular || (p.points||[])[2] || '')}</td>`).join('')}</tr>
+ </tbody>
+ </table>`;
+ }
+ ddxCustomHtml = `<div class="pcard" style="margin-bottom:18px;">
+ <h4>⚖️ 항목 선택 나란히 비교하기 (2~4개 선택)</h4>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">${chips}</div>${cmpTbl}</div>`;
+ }
+
+ const preDdxHtml = ddxSets.map((d, di) => `<div class="pcard" style="margin-bottom:16px;">
+ <h4>${escapeHtml(d.title)}</h4>
+ <table class="ddx-table"><thead><tr>${d.headers.map(h=>`<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+ <tbody>${d.rows.map((r, ri)=>`<tr>${r.map((c, ci)=>`<td data-ann-block="ddx:${pack.packId}:${d.id||di}:${ri}:${ci}">${formatBodyHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('');
+
+ const cardsHtml = scards.map(s => {
+ const rows = [];
+ if (Array.isArray(s.points) && s.points.length) {
+ s.points.forEach((pt, idx) => rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:pt${idx}">• ${formatBodyHtml(pt)}</div>`));
+ } else {
+ if (s.clinical) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c1">• ${formatBodyHtml(s.clinical)}</div>`);
+ if (s.morphology) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c2">• ${formatBodyHtml(s.morphology)}</div>`);
+ if (s.ihcMolecular) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c3">• ${formatBodyHtml(s.ihcMolecular)}</div>`);
+ }
+ return `<div class="pcard">
+ ${s.category ? `<div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">${escapeHtml(s.category)}</div>` : ''}
+ <h4>${escapeHtml(s.entity)}</h4>
+ ${rows.join('')}
+ </div>`;
+ }).join('');
+
+ const box = document.getElementById('summaryScroll');
+ box.innerHTML = `<div style="max-width:1100px;margin:0 auto;">
+ ${ddxCustomHtml}${preDdxHtml}
+ <div class="grid-cards">${cardsHtml || '<p style="color:var(--muted);">단원 패키지를 불러오면 핵심 요약이 표시됩니다.</p>'}</div>
+ </div>`;
+
+ box.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
+ updateMaskButtonsUi();
+}
+
+function toggleDdxItem(id) {
+ if (state.ddxSelected.includes(id)) state.ddxSelected = state.ddxSelected.filter(x => x !== id);
+ else if (state.ddxSelected.length < 4) state.ddxSelected.push(id);
+ renderSummaryTab();
+}
+
+// TAB 3: 5-CHOICE BOARD CBT
+function renderCbtTab() {
+ const pack = getActivePack();
+ let qs = pack.questions || [];
+ if (state.cbtFilter === 'wrong') qs = qs.filter(q => progress.wrongNotes[q.qid]);
+ if (state.cbtFilter === 'bookmark') qs = qs.filter(q => progress.bookmarks[q.qid]);
+
+ const cards = qs.map((q, idx) => {
+ const picked = state.cbtPicks[q.qid];
+ const revealed = (state.cbtMode === 'study' && picked !== undefined) || (state.cbtMode === 'exam' && state.cbtExamSubmitted);
+ const isBm = !!progress.bookmarks[q.qid];
+ const wCnt = progress.wrongNotes[q.qid] || 0;
+ const opts = (q.options || []).map((o, oi) => {
+ const num = oi + 1;
+ let cls = 'q-opt';
+ if (picked === num) cls += ' picked';
+ if (revealed) {
+ if (q.answer === num) cls += ' correct';
+ else if (picked === num) cls += ' wrong';
+ }
+ return `<div class="${cls}" onclick="pickCbtOption('${q.qid}', ${num}, ${q.answer})">
+ <span style="font-weight:800;min-width:20px;">${num}.</span>
+ <div style="flex:1;">${escapeHtml(o.t)} ${revealed && o.src ? `<span class="src-badge">${escapeHtml(o.src)}</span>` : ''}</div></div>`;
+ }).join('');
+ return `<div class="qcard">
+ <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+ <span style="font-size:12px;font-weight:700;color:var(--muted);">${escapeHtml(q.qid)} · ${escapeHtml(q.section||'')} ${wCnt?`<span style="color:var(--crimson);margin-left:6px;">(오답 ${wCnt}회)</span>`:''}</span>
+ <div style="display:flex;gap:5px;">
+ ${wCnt ? `<button class="chip-btn" onclick="clearWrongNote('${q.qid}')">✓ 오답 해제</button>` : ''}
+ <button class="chip-btn" onclick="toggleBookmark('${q.qid}')">${isBm?'🔖 관심문항 저장됨':'☆ 관심문항'}</button>
+ </div>
+ </div>
+ <div class="q-stem">${idx+1}. ${escapeHtml(q.stem)}</div>${opts}
+ ${revealed ? `<div class="q-exp"><b>정답: ${q.answer}번</b><br>${formatBodyHtml(q.explanation||'').replace(/\n/g,'<br>')}</div>` : ''}</div>`;
+ }).join('');
+
+ document.getElementById('cbtScroll').innerHTML = `
+ <div style="max-width:900px;margin:0 auto 16px auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+ <h3 style="margin:0;color:var(--ink);">전문의시험 대비 5지선다 예상문제 (${qs.length}문항)</h3>
+ <div style="display:flex;gap:6px;flex-wrap:wrap;">
+ <button class="chip-btn ${state.cbtMode==='study'?'active':''}" onclick="state.cbtMode='study';renderCbtTab()">즉시 채점 모드</button>
+ <button class="chip-btn ${state.cbtMode==='exam'?'active':''}" onclick="state.cbtMode='exam';state.cbtExamSubmitted=false;renderCbtTab()">모의고사 모드</button>
+ ${state.cbtMode==='exam' ? `<button class="chip-btn" style="background:var(--exam-red);color:#fff;" onclick="state.cbtExamSubmitted=true;renderCbtTab()">일괄 채점</button>` : ''}
+ <button class="chip-btn ${state.cbtFilter==='all'?'active':''}" onclick="state.cbtFilter='all';renderCbtTab()">전체</button>
+ <button class="chip-btn ${state.cbtFilter==='wrong'?'active':''}" onclick="state.cbtFilter='wrong';renderCbtTab()">📕 오답노트 (${Object.keys(progress.wrongNotes).length})</button>
+ <button class="chip-btn ${state.cbtFilter==='bookmark'?'active':''}" onclick="state.cbtFilter='bookmark';renderCbtTab()">🔖 관심문항 (${Object.keys(progress.bookmarks).length})</button>
+ <button class="chip-btn" onclick="state.cbtPicks={};state.cbtExamSubmitted=false;renderCbtTab()">풀이 초기화</button>
+ </div>
+ </div>${cards || '<p style="text-align:center;color:var(--muted);">해당하는 문항이 없습니다.</p>'}`;
+}
+function pickCbtOption(qid, num, ans) {
+ if (state.cbtMode === 'exam' && state.cbtExamSubmitted) return;
+ state.cbtPicks[qid] = num;
+ if (num !== ans) progress.wrongNotes[qid] = (progress.wrongNotes[qid] || 0) + 1;
+ saveLocalState(true);
+ renderCbtTab();
+}
+function clearWrongNote(qid) { delete progress.wrongNotes[qid]; saveLocalState(true); renderCbtTab(); }
+function toggleBookmark(qid) {
+ if (progress.bookmarks[qid]) delete progress.bookmarks[qid];
+ else progress.bookmarks[qid] = true;
+ saveLocalState(true);
+ renderCbtTab();
+}
+
+// ==================== UI CONTROLS ====================
+function switchTab(tab) {
+ exitAllEditModes();
+ document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+ document.querySelectorAll('.view-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tab));
+ document.getElementById('pencilDock').style.display = (tab === 'lecture') ? 'flex' : 'none';
+ renderActiveTab();
+}
+function renderActiveTab() {
+ const active = document.querySelector('.tab-btn.active')?.dataset.tab || 'lecture';
+ if (active === 'lecture') renderLectureTab();
+ else if (active === 'summary') renderSummaryTab();
+ else if (active === 'cbt') renderCbtTab();
+}
+function toggleGlobalTrans() {
+ state.globalTrans = !state.globalTrans;
+ document.getElementById('btnGlobalTrans').classList.toggle('active', state.globalTrans);
+ const box = document.getElementById('pageTransBox');
+ if (box) {
+ const isOpen = state.globalTrans || state.cardTransOpen;
+ box.classList.toggle('open', isOpen);
+ if (isOpen) {
+ box.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
+ }
+ }
+}
+function toggleBlindCaption() {
+ state.blindCaption = !state.blindCaption;
+ state.captionPeeked = false;
+ document.getElementById('btnBlindCap').textContent = state.blindCaption ? '🙈 주석 숨김중' : '👁 주석 표시중';
+ renderLeftBoard();
+}
+function handleCaptionClick() {
+ if (state.blindCaption && !state.captionPeeked) { state.captionPeeked = true; renderLeftBoard(); }
+}
+function toggleZoomFig() { state.figZoomed = !state.figZoomed; renderLeftBoard(); }
+function setPencilTool(t) {
+ exitAllEditModes();
+ state.pencilTool = t;
+ document.querySelectorAll('[data-ptool]').forEach(b => {
+ b.classList.remove('active', 'occ-active');
+ if (b.dataset.ptool === t) b.classList.add(t === 'occlude' ? 'occ-active' : 'active');
+ });
+}
+function toggleTouchDraw() {
+ state.allowTouchDraw = !state.allowTouchDraw;
+ const btn = document.getElementById('btnTouchDraw');
+ btn.textContent = state.allowTouchDraw ? '👆 손가락그리기 ON' : '👆 손가락그리기 OFF';
+ btn.classList.toggle('active', state.allowTouchDraw);
+ document.getElementById('figInkCanvas').classList.toggle('pen-lock', state.allowTouchDraw);
+}
+
+async function bootAppAfterUnlock() {
+ if (state.booted) return;
+ state.booted = true;
+ await initImgDb();
+ try {
+ localStorage.removeItem('robbins_config_v2');
+ localStorage.removeItem('robbins_config_v3');
+ localStorage.removeItem('robbins_packs_v3');
+ localStorage.removeItem('robbins_packs_v4');
+ localStorage.removeItem('robbins_packs_v5');
+ const sc = JSON.parse(localStorage.getItem(LS_CFG) || '{}');
+ if (sc.apiUrl && !sc.apiUrl.includes('AKfycbyfynbaXVGGqsLmQe63v7Ma124hhcoo-hpkDc91FssyJiuIpW6qeOjK_DiXgwuTSk0B')) {
+ config.apiUrl = sc.apiUrl;
+ }
+ const sp = JSON.parse(localStorage.getItem(LS_PROG) || localStorage.getItem('robbins_progress_v3') || '{}');
+ progress = { ...progress, ...sp };
+ const su = JSON.parse(localStorage.getItem(LS_USER) || 'null');
+ if (su && su.id) currentUser = su;
+ // Strip any invalid or hidden-trans ghost annotations created by older bug
+ if (progress.textAnnotations) {
+ Object.keys(progress.textAnnotations).forEach(k => {
+ const cleaned = (progress.textAnnotations[k] || []).filter(a => a && typeof a.start === 'number' && typeof a.end === 'number' && a.end > a.start);
+ if (cleaned.length) progress.textAnnotations[k] = cleaned;
+ else delete progress.textAnnotations[k];
+ });
+ }
+ const savedPacks = JSON.parse(localStorage.getItem(LS_PACKS) || '[]');
+ state.packs = savedPacks.length ? savedPacks : [STARTER_PACK];
+ } catch (e) {
+ state.packs = [STARTER_PACK];
+ }
+
+ state.activePackId = state.packs[0].packId;
+ initInkCanvas();
+ initTextBrushEngine();
+ updateAccountButtonUi();
+ updateMaskButtonsUi();
+ populatePackSelect();
+ if (!restoreLastPosition()) {
+ selectPack(state.activePackId, 0, false);
+ }
+
+ if (getEffectiveApiUrl()) {
+ const prevPosKey = progress.lastPosition ? `${progress.lastPosition.packId}:${progress.lastPosition.pageIndex}` : '';
+ await Promise.all([
+ syncFromDrive(true),
+ currentUser ? pullCloudProgressSilent() : Promise.resolve(false)
+ ]);
+ const resumed = restoreLastPosition();
+ updateAccountButtonUi();
+ updateMaskButtonsUi();
+ renderActiveTab();
+ const nextPosKey = progress.lastPosition ? `${progress.lastPosition.packId}:${progress.lastPosition.pageIndex}` : '';
+ if (resumed && nextPosKey && nextPosKey !== prevPosKey) {
+ showToast(`📖 마지막으로 읽던 ${state.activePageIndex + 1}페이지로 이동했습니다.`);
+ }
+ }
+}
+
+if (checkSavedGate()) {
+ bootAppAfterUnlock();
+} else {
+ setTimeout(() => document.getElementById('gateCodeInput')?.focus(), 80);
+}
+</script>
+</body>
+</html>

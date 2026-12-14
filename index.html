@@ -4202,16 +4202,17 @@ function getAllCachedPacksFromIdb() {
  } catch (_) { resolve([]); }
  });
 }
-function savePacksToIdb(packsArr, clearFirst = false) {
+function savePacksToIdb(packsArr, clearFirst = false, removeIds = []) {
  return new Promise(resolve => {
  if (!packDb || !Array.isArray(packsArr)) return resolve();
  try {
  const tx = packDb.transaction('packs', 'readwrite');
  const store = tx.objectStore('packs');
  if (clearFirst) store.clear();
+ else removeIds.forEach(id => store.delete(id));
  packsArr.forEach(p => { if (p && p.packId && p.packId !== 'starter_guide') store.put(p, p.packId); });
  tx.oncomplete = () => resolve();
- tx.onerror = () => resolve();
+ tx.onabort = tx.onerror = () => resolve();
  } catch (_) { resolve(); }
  });
 }
@@ -6656,6 +6657,15 @@ function getUploadedChaptersMap() {
  return map;
 }
 
+// Keep only one chapter in localStorage. A failed write must not leave an older copy behind.
+function cacheLocalChapter(list) {
+ try {
+  if (!list.length) { localStorage.removeItem(LS_PACKS); return; }
+  const active = list.find(p => p.packId === state.activePackId) || list[0];
+  localStorage.setItem(LS_PACKS, JSON.stringify(list.filter(p => chapterOf(p) === chapterOf(active))));
+ } catch (_) { try { localStorage.removeItem(LS_PACKS); } catch (_) {} }
+}
+
 function mergePacks(newPacks, silentPreservePos = false, replaceAll = false) {
  const map = {};
  if (!replaceAll) {
@@ -6665,13 +6675,7 @@ function mergePacks(newPacks, silentPreservePos = false, replaceAll = false) {
  const list = Object.values(map).sort((a, b) => (a.packOrder || 0) - (b.packOrder || 0));
  state.packs = list.length ? list : [STARTER_PACK];
 
- // Save to IndexedDB (unlimited chapters) + keep active chapter in localStorage for instant cold boot
- savePacksToIdb(list, replaceAll);
- try {
-  const activeCh = (getActivePack()?.chapterId) || (list[0]?.chapterId) || 'ch01';
-  const slimLocal = list.filter(p => p.chapterId === activeCh);
-  localStorage.setItem(LS_PACKS, JSON.stringify(slimLocal.length ? slimLocal : list.slice(0, 12)));
- } catch (_) {}
+ const saved = savePacksToIdb(newPacks, replaceAll);
 
  if (replaceAll) {
   state.packsMeta = list.map(buildMetaFromPack);
@@ -6692,12 +6696,14 @@ function mergePacks(newPacks, silentPreservePos = false, replaceAll = false) {
    state.activePageIndex = 0;
   }
  }
+ cacheLocalChapter(list);
  populatePackSelect();
  if (!silentPreservePos) {
   if (!restoreLastPosition(false)) selectPack(state.activePackId, state.activePageIndex, false, state.activeView === 'home');
  } else if (state.activeView === 'home') {
   renderHomeView();
  }
+ return saved;
 }
 
 function updateTopNavigationUi() {
@@ -6787,40 +6793,55 @@ function recordLastPosition() {
 }
 
 const chapterRequests=new Map();
-async function ensureChapterLoaded(chapterId) {
- const key=JSON.stringify([userEpoch,getEffectiveApiUrl(),String(chapterId||'').toLowerCase()]);
+// A response started under an older manifest must never refill a cleared cache.
+let driveSyncId = 0, packCacheEpoch = 0;
+function matchesPackRevision(p, m) {
+ return !!p && !!m && p.packId === m.packId && chapterOf(p) === chapterOf(m) &&
+  p._updated != null && m.updated != null && m.updated !== '' && String(p._updated) === String(m.updated);
+}
+async function ensureChapterLoaded(chapterId, background = false) {
+ const key=JSON.stringify([userEpoch,packCacheEpoch,getEffectiveApiUrl(),String(chapterId||'').toLowerCase()]);
  if(chapterRequests.has(key))return chapterRequests.get(key);
- const requested=loadChapterSections(chapterId);
+ const requested=loadChapterSections(chapterId, background);
  chapterRequests.set(key,requested);
  try {return await requested;} finally {chapterRequests.delete(key);}
 }
-async function loadChapterSections(chapterId) {
+async function loadChapterSections(chapterId, background = false) {
  const cid = String(chapterId || '').toLowerCase();
  if (!cid) return false;
  const chMap = getUploadedChaptersMap();
  const expectedMetas = chMap[cid] || [];
  if (!expectedMetas.length) return false;
 
- const loadedIds = new Set((state.packs || []).map(p => p.packId));
- const allLoaded = expectedMetas.every(m => loadedIds.has(m.packId));
- if (allLoaded) return true;
+ const cached = new Map(state.packs.map(p => [p.packId, p]));
+ // Legacy v3 / imported packs have no manifest timestamp.
+ if (expectedMetas.every(m => m.updated == null || m.updated === ''
+     ? cached.has(m.packId) : matchesPackRevision(cached.get(m.packId), m))) return true;
 
  const url = getEffectiveApiUrl();
  if (!url) return false;
 
- state.loadingChapterId = cid;
- if(!incomingBoardLink)showToast(`📘 ${cid.toUpperCase()} 단원 데이터를 불러오는 중...`);
+ const epoch = packCacheEpoch, account = userEpoch;
+ const current = () => epoch === packCacheEpoch && account === userEpoch && url === getEffectiveApiUrl();
+ if (!background) {
+  state.loadingChapterId = cid;
+  if(!incomingBoardLink)showToast(`📘 ${cid.toUpperCase()} 단원 데이터를 불러오는 중...`);
+ }
  try {
-  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=chapter&chapterId=' + encodeURIComponent(cid));
+  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=chapter&chapterId=' + encodeURIComponent(cid), {cache:'no-store'});
   const d = await r.json();
-  if (d.ok && Array.isArray(d.packs) && d.packs.length) {
-   mergePacks(d.packs, true, false);
-   state.loadingChapterId = null;
-   return true;
-  }
- } catch (_) {}
- state.loadingChapterId = null;
- return false;
+  if (!current() || !d?.ok || !Array.isArray(d.packs)) return false;
+  const byId = new Map(d.packs.filter(p => p?.packId).map(p => [p.packId,p]));
+  // Never mark a partial or mismatched response as the current chapter.
+  if (!expectedMetas.every(m => byId.has(m.packId) && chapterOf(byId.get(m.packId)) === cid)) return false;
+  const fresh = expectedMetas.map(m => ({...byId.get(m.packId), _updated:m.updated}));
+  await mergePacks(fresh, true, false);
+  return current();
+ } catch (_) {
+  return false;
+ } finally {
+  if (!background && epoch === packCacheEpoch && state.loadingChapterId === cid) state.loadingChapterId = null;
+ }
 }
 
 async function openPackFromNav(packId, pageIdx = 0, targetTab = 'lecture', chapterIdHint = '', recap=false) {
@@ -7791,47 +7812,82 @@ function resetDefaultApiUrl() {
 async function syncFromDrive(silent = false) {
  const url = getEffectiveApiUrl();
  if (!url) { if (!silent) openAccountModal(); return false; }
+ const syncId = ++driveSyncId, account = userEpoch;
+ const current = () => syncId === driveSyncId && account === userEpoch && url === getEffectiveApiUrl();
  if (!silent) showToast('🔄 구글 드라이브에서 최신 단원 목차를 동기화하는 중...');
  const sep = url.includes('?') ? '&' : '?';
  try {
   // 1) Try v4 fast manifest + on-demand chapter fetch first
-  const mRes = await fetch(url + sep + 'action=manifest');
+  const mRes = await fetch(url + sep + 'action=manifest', {cache:'no-store'});
   const mData = await mRes.json();
+  if (!current()) return false;
   if (mData && mData.ok && Array.isArray(mData.packsMeta) && mData.packsMeta.length) {
-   state.packsMeta = mData.packsMeta.sort((a, b) => (a.packOrder || 0) - (b.packOrder || 0));
-   try { localStorage.setItem(LS_MANIFEST, JSON.stringify(state.packsMeta)); } catch (_) {}
+   const meta = mData.packsMeta;
+   if (!meta.every(m => m?.packId)) throw new Error('Invalid pack manifest');
+   const byId = new Map(meta.map(m => [m.packId, m]));
+   const availChs = [...new Set(meta.map(chapterOf))].sort();
 
-   // Prune stale local packs that were removed/replaced on Drive
-   const validIds = new Set(state.packsMeta.map(m => m.packId));
-   const kept = (state.packs || []).filter(p => p && p.packId !== 'starter_guide' && validIds.has(p.packId));
+   // Resolve the visible chapter before evicting its old sections.
+   const active = getActivePack();
+   const lp = progress.lastPosition;
+   const targetCh = [incomingBoardLink?.target?.chapter,
+    state.activeView === 'study' ? chapterOf(byId.get(state.activePackId) || active) : !silent && state.homeSelectedChId,
+    lp && chapterOf(lp), chapterOf(active), availChs[0]].find(cid => availChs.includes(cid));
+   const kept = [], expired = [], reload = new Set();
+   for (const p of state.packs) {
+    if (!p?.packId || p.packId === 'starter_guide') continue;
+    const m = byId.get(p.packId);
+    if (silent && matchesPackRevision(p, m)) { kept.push(p); continue; }
+    expired.push(p.packId);
+    const cid = chapterOf(m || p);
+    if (silent && cid !== targetCh && availChs.includes(cid)) reload.add(cid);
+   }
+
+   ++packCacheEpoch;
+   state.loadingChapterId = null;
+   srExtraPacks.clear();
+   state.packsMeta = meta.sort((a, b) => (a.packOrder || 0) - (b.packOrder || 0));
    state.packs = kept.length ? kept : [STARTER_PACK];
-   savePacksToIdb(kept, true);
-
-   // Determine which chapter to pre-fetch immediately (last studied or first available)
-   const lpCh = progress.lastPosition && (progress.lastPosition.chapterId || String(progress.lastPosition.packId || '').split('_')[0]);
-   const availChs = Array.from(new Set(state.packsMeta.map(m => String(m.chapterId || 'ch01').toLowerCase()))).sort();
-   const incomingChapter=incomingBoardLink?.target?.chapter ||
-    (state.activeView==='study'?chapterOf(getActivePack()):'');
-   const targetCh = incomingChapter && availChs.includes(incomingChapter) ? incomingChapter :
-    (lpCh && availChs.includes(lpCh.toLowerCase())) ? lpCh.toLowerCase() : (availChs[0] || 'ch01');
-   await ensureChapterLoaded(targetCh);
-
+   if (!silent || expired.length) {
+    cacheLocalChapter(kept);
+    await savePacksToIdb([], !silent, expired);
+   }
+   if (!current()) return false;
+   try { localStorage.setItem(LS_MANIFEST, JSON.stringify(state.packsMeta)); } catch (_) {}
+   const ok = await ensureChapterLoaded(targetCh);
+   if (!current()) return false;
+   // Refresh only previously cached chapters, one at a time, without blocking startup or deep links.
+   const refreshRemaining = async () => {
+    for (const cid of reload) {
+     if (!current()) break;
+     await ensureChapterLoaded(cid, true);
+    }
+   };
+   void refreshRemaining();
+   if (!ok) {
+    if (!silent) showToast('단원 내용을 새로 받지 못했습니다. 새 단원 불러오기를 다시 눌러 주세요.');
+    return false;
+   }
    updateTopNavigationUi();
-   if(!silent || state.activeView==='home')renderActiveTab();
+   if (!silent || state.activeView === 'home' || getActivePack() !== active) renderActiveTab();
    if (!silent) showToast(`✅ 단원 동기화 완료 (${availChs.length}개 챕터 · ${state.packsMeta.length}개 절)`);
    return true;
   }
 
   // 2) Graceful fallback to legacy v3 action=packs (works immediately even before Code.gs update!)
-  const res = await fetch(url + sep + 'action=packs');
+  const res = await fetch(url + sep + 'action=packs', {cache:'no-store'});
   const data = await res.json();
+  if (!current()) return false;
   if (data.ok && Array.isArray(data.packs) && data.packs.length) {
-   mergePacks(data.packs, silent, true);
+   ++packCacheEpoch;
+   srExtraPacks.clear();
+   await mergePacks(data.packs, silent, true);
+   if (!current()) return false;
    if (!silent) showToast(`✅ 드라이브 단원 동기화 완료 (${data.packs.length}개 절)`);
    return true;
   }
  } catch (err) {
-  if (!silent) showToast('서버 연결 실패: 네트워크 또는 서버 설정을 확인하세요.');
+  if (!silent && current()) showToast('서버 연결 실패: 네트워크 또는 서버 설정을 확인하세요.');
  }
  return false;
 }
@@ -9311,10 +9367,11 @@ async function srLoadExtra(ch,signal){
  const api=SR_STUDY?getEffectiveApiUrl():StudyBank.endpoint;
  if(!api)return false;
  const url=api+(api.includes('?')?'&':'?')+'action=chapter&chapterId='+encodeURIComponent(ch);
- const response=await fetch(url,{signal});
+ const epoch = packCacheEpoch;
+ const response=await fetch(url,{signal,cache:'no-store'});
  if(!response.ok)return false;
  const data=await response.json();
- if(!data?.ok||!Array.isArray(data.packs))return false;
+ if(epoch!==packCacheEpoch||!data?.ok||!Array.isArray(data.packs))return false;
  let found=false;
  for(const p of data.packs){
   if(p?.packId&&String(p.chapterId||'').toLowerCase()===ch&&Array.isArray(p.cards)){

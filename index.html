@@ -3172,8 +3172,35 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 
 </style>
+<style>
+#boardLinkStatus{box-sizing:border-box;width:min(360px,calc(100vw - 36px));padding:26px 22px 20px;margin:auto;
+ border:1px solid var(--border);border-radius:0;background:var(--card);color:var(--ink);box-shadow:0 16px 64px #0d23352b;text-align:center}
+#boardLinkStatus::backdrop{background:var(--base);opacity:.96}
+#boardLinkStatus h2{margin:8px 0;font:inherit;font-size:20px;font-weight:730;line-height:1.4;color:var(--ink)}
+#boardLinkStatus p{font-size:14px;line-height:1.6;color:var(--muted);margin:6px 0 18px;word-break:keep-all}
+#boardLinkStatus strong{color:var(--blue);font-size:13px;letter-spacing:.06em}
+#boardLinkStatus button{font:inherit;font-size:14px;font-weight:650;padding:8px 16px;min-height:44px;
+ border-radius:0;border:1px solid var(--outline);background:var(--card);color:var(--ink);cursor:pointer}
+#boardLinkStatus button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+#boardLinkStatus #boardRetry{background:var(--blue-bg);color:var(--blue)}
+#boardLinkStatus [hidden]{display:none}
+#boardLinkStatus .board-line{height:3px;background:var(--line);overflow:hidden;margin-bottom:20px}
+#boardLinkStatus .board-line::before{content:"";display:block;width:40%;height:100%;background:var(--blue);animation:boardSlide 1.35s ease-in-out infinite alternate}
+@keyframes boardSlide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){#boardLinkStatus .board-line::before{animation:none;width:100%}}
+</style>
 </head>
 <body>
+<dialog id="boardLinkStatus" aria-labelledby="boardLinkTitle" aria-describedby="boardLinkMessage">
+ <strong id="boardLinkQuestion">CBT</strong>
+ <div role="status" aria-live="polite" aria-atomic="true">
+  <h2 id="boardLinkTitle">단원 연결 중…</h2>
+  <p id="boardLinkMessage">관련 문단을 불러오고 있습니다.</p>
+ </div>
+ <div class="board-line" aria-hidden="true"></div>
+ <button type="button" id="boardRetry" hidden>다시 시도</button>
+ <button type="button" id="boardCancel">연결 취소</button>
+</dialog>
 <div id="accountNotice" role="status" aria-live="polite" aria-atomic="true" hidden><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.2 2.8 2.8 5.9-6"/></svg><div><strong id="auNoticeTitle"></strong><span id="auWelcome"></span></div></div>
 
 <!-- ==================== 1. ACCESS CODE LOCK GATE ==================== -->
@@ -6782,7 +6809,7 @@ async function loadChapterSections(chapterId) {
  if (!url) return false;
 
  state.loadingChapterId = cid;
- showToast(`📘 ${cid.toUpperCase()} 단원 데이터를 불러오는 중...`);
+ if(!incomingBoardLink)showToast(`📘 ${cid.toUpperCase()} 단원 데이터를 불러오는 중...`);
  try {
   const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=chapter&chapterId=' + encodeURIComponent(cid));
   const d = await r.json();
@@ -7783,13 +7810,14 @@ async function syncFromDrive(silent = false) {
    // Determine which chapter to pre-fetch immediately (last studied or first available)
    const lpCh = progress.lastPosition && (progress.lastPosition.chapterId || String(progress.lastPosition.packId || '').split('_')[0]);
    const availChs = Array.from(new Set(state.packsMeta.map(m => String(m.chapterId || 'ch01').toLowerCase()))).sort();
-   const incomingChapter=incomingBoardLink?.target?.chapter;
+   const incomingChapter=incomingBoardLink?.target?.chapter ||
+    (state.activeView==='study'?chapterOf(getActivePack()):'');
    const targetCh = incomingChapter && availChs.includes(incomingChapter) ? incomingChapter :
     (lpCh && availChs.includes(lpCh.toLowerCase())) ? lpCh.toLowerCase() : (availChs[0] || 'ch01');
    await ensureChapterLoaded(targetCh);
 
    updateTopNavigationUi();
-   renderActiveTab();
+   if(!silent || state.activeView==='home')renderActiveTab();
    if (!silent) showToast(`✅ 단원 동기화 완료 (${availChs.length}개 챕터 · ${state.packsMeta.length}개 절)`);
    return true;
   }
@@ -8817,23 +8845,61 @@ function decodeBoardLink(hash) {
  if (page!==null && page!=='' && (!pack || !/^\d{1,5}$/.test(page))) return null;
  return {pack,card,qid:qid.toUpperCase(),chapter,page:page===null || page===''?null:Number(page)};
 }
-function finishBoardLink(request) {
- if (!request || incomingBoardLink!==request) return;
+const boardStatus=document.getElementById('boardLinkStatus');
+let followedBoardHash='';
+function boardNotice(request,problem=''){
+ if(request!==incomingBoardLink)return;
+ const t=request.target;
+ document.getElementById('boardLinkQuestion').textContent=t.qid?'CBT · '+t.qid:'CBT';
+ document.getElementById('boardLinkTitle').textContent='Ch '+t.chapter.slice(2)+(problem?' 연결을 확인해 주세요':' 단원 연결 중…');
+ document.getElementById('boardLinkMessage').textContent=problem||'관련 문단을 불러오고 있습니다.';
+ document.getElementById('boardRetry').hidden=!problem;
+ document.getElementById('boardCancel').textContent=problem?'닫기':'연결 취소';
+ boardStatus.querySelector('.board-line').hidden=!!problem;
+ if(!boardStatus.open)boardStatus.showModal();
+}
+function clearBoardHash(hash){
+ if(hash && window.location.hash===hash){
+  try{window.history.replaceState(window.history.state,'',window.location.href.split('#')[0]);}catch(_){}
+ }
+}
+function finishBoardLink(request,followed=false){
+ if(!request || request!==incomingBoardLink)return;
+ clearTimeout(request.timer);
  incomingBoardLink=null;
- // Once followed, a link must not override the reader's next manual navigation on reload.
- try {
-  if (window.location.hash===request.hash && window.history?.replaceState) {
-   window.history.replaceState(window.history.state,'',window.location.href.split('#')[0]);
-  }
- } catch (_) {}
+ if(boardStatus.open)boardStatus.close();
+ // Keep the paragraph link valid for reload, until the reader navigates away.
+ if(followed)followedBoardHash=request.hash;
+ else clearBoardHash(request.hash);
 }
 function cancelBoardLink(){
- if (incomingBoardLink) finishBoardLink(incomingBoardLink);
+ if(incomingBoardLink)finishBoardLink(incomingBoardLink);
+ clearBoardHash(followedBoardHash);
+ followedBoardHash='';
 }
-function queueBoardLink() {
- const hash=window.location?.hash || '';
- incomingBoardLink=hash.startsWith('#cbt-link?') ? {hash,target:decodeBoardLink(hash),epoch:userEpoch} : null;
- if (readerDatabaseReady) return resolveBoardLink();
+boardStatus.addEventListener('keydown',e=>e.stopPropagation());
+boardStatus.addEventListener('cancel',e=>{e.preventDefault();cancelBoardLink();});
+document.getElementById('boardCancel').addEventListener('click',cancelBoardLink);
+document.getElementById('boardRetry').addEventListener('click',()=>{
+ if(incomingBoardLink && incomingBoardLink.hash===window.location.hash)window.location.reload();
+});
+function queueBoardLink(){
+ const hash=window.location.hash;
+ if(incomingBoardLink?.hash===hash)return;
+ if(incomingBoardLink)finishBoardLink(incomingBoardLink);
+ followedBoardHash='';
+ if(!hash.startsWith('#cbt-link?'))return;
+ const request=incomingBoardLink={hash,target:decodeBoardLink(hash),epoch:userEpoch};
+ if(request.target){
+  boardNotice(request);
+  request.timer=setTimeout(()=>boardNotice(request,'연결이 지연되고 있습니다. 조금 더 기다리거나 다시 시도해 주세요.'),35000);
+ }
+ if(readerDatabaseReady)return resolveBoardLink();
+}
+function boardFailure(request){
+ if(request!==incomingBoardLink)return;
+ clearTimeout(request.timer);
+ boardNotice(request,'단원 자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
 }
 function boardReference(chapterPacks,target) {
  const preferred=chapterPacks.find(p=>p.packId===target.pack);
@@ -8893,9 +8959,9 @@ function showBoardOutline(chapter,packId,missing) {
   if (requestedIndex>=0) sections?.querySelectorAll('.toc-sec-card')[requestedIndex]?.scrollIntoView({block:'start'});
  });
 }
-async function resolveBoardLink() {
+async function resolveBoardLink(cachedOnly=false) {
  const request=incomingBoardLink;
- if (!request || !readerDatabaseReady) return;
+ if (!request || (!readerDatabaseReady && !cachedOnly)) return;
  const current=()=>incomingBoardLink===request && request.epoch===userEpoch &&
   window.location?.hash===request.hash && document.getElementById('appShell')?.classList.contains('unlocked');
  if (!current()) return;
@@ -8904,14 +8970,17 @@ async function resolveBoardLink() {
  const {chapter,pack}=target;
  try {
   const metas=getUploadedChaptersMap()[chapter]||[];
-  if (!metas.length && !getChapterCatalogEntry(chapter)) {
-   finishBoardLink(request);showToast('연결된 단원을 찾을 수 없습니다.');return;
+  const inChapter=()=>state.packs.filter(p=>p.packId!=='starter_guide' && chapterOf(p)===chapter);
+  let packs=inChapter();
+  let {p,i}=boardReference(packs,target);
+  // A specific cached paragraph is usable before the Drive manifest or cloud progress arrives.
+  if(cachedOnly && (i<0 || (target.card && p.cards[i].cardId!==target.card)))return;
+  if(!cachedOnly && i<0 && metas.length){
+   await ensureChapterLoaded(chapter);
+   if(!current())return;
+   packs=inChapter();
+   ({p,i}=boardReference(packs,target));
   }
-  if (metas.length) await ensureChapterLoaded(chapter);
-  if (!current()) return;
-  const packs=state.packs.filter(p=>p.packId!=='starter_guide' && chapterOf(p)===chapter);
-  const {p,i}=boardReference(packs,target);
-  finishBoardLink(request);
   if (p && i>=0) {
    closeTocDrawer();
    clearBrowserSelection();
@@ -8923,31 +8992,29 @@ async function resolveBoardLink() {
    selectPack(p.packId,i,false,false);
    syncMobileUiState();
    requestAnimationFrame(()=>resizeInkCanvas());
+   finishBoardLink(request,true);
    showToast('기출 CBT에서 연결한 문단입니다.');
   } else {
+   if(!packs.length && (metas.length || !state.packsMeta?.length || !getChapterCatalogEntry(chapter))){
+    boardFailure(request);return;
+   }
+   finishBoardLink(request);
    const id=p?.packId || (metas.some(m=>m.packId===pack)?pack:'');
    showBoardOutline(chapter,id,!metas.length);
    showToast(!metas.length?'등록된 자료가 없는 단원입니다.':!packs.length?'단원 내용을 불러오지 못했습니다. 연결을 확인해 주세요.':id?'연결된 절에서 문단을 선택하세요.':'해당 단원의 목차를 열었습니다.');
   }
  } catch (_) {
-  if (current()) {finishBoardLink(request);showToast('연결된 자료를 불러오지 못했습니다. 목차에서 다시 선택해 주세요.');}
+  if (current())boardFailure(request);
  }
 }
 window.addEventListener('hashchange',()=>{if(document.getElementById('appShell')?.classList.contains('unlocked'))queueBoardLink();});
-for (const type of ['pointerdown','keydown']) {
- document.addEventListener(type,ev=>{
-  if (incomingBoardLink && document.getElementById('appShell')?.classList.contains('unlocked') &&
-      (type==='pointerdown' || !['Shift','Control','Alt','Meta','Tab'].includes(ev.key))) cancelBoardLink();
- },true);
-}
 
 async function bootAppAfterUnlock() {
  registerStudyAddress();
  if (state.booted) return queueBoardLink();
  queueBoardLink();
- const boardLinkAtBoot=incomingBoardLink;
  state.booted = true;
- await Promise.all([initImgDb(), initPackDb()]);
+ await Promise.allSettled([initImgDb(), initPackDb()]);
  try {
   ['robbins_config_v2','robbins_config_v3','robbins_packs_v3','robbins_packs_v4','robbins_packs_v5','robbins_packs_v6','robbins_packs_v7'].forEach(k => localStorage.removeItem(k));
   const sc = JSON.parse(localStorage.getItem(LS_CFG) || '{}');
@@ -8984,25 +9051,25 @@ async function bootAppAfterUnlock() {
  initTextBrushEngine();
  initSplitResizer();
  syncMobileUiState();
- restoreLastPosition(false);
+ if(!incomingBoardLink)restoreLastPosition(false);
  updateAccountButtonUi();
  updateMaskButtonsUi();
  updateTopNavigationUi();
  renderHomeView();
-
- if (getEffectiveApiUrl()) {
-  await Promise.all([
-   syncFromDrive(true),
-   currentUser ? pullCloudProgressSilent() : Promise.resolve(false)
-  ]);
-  if (!boardLinkAtBoot || incomingBoardLink || state.activeView==='home') restoreLastPosition(false);
+ if(incomingBoardLink?.target)await resolveBoardLink(true);
+ const online=!!getEffectiveApiUrl();
+ const cloud=online && currentUser ? pullCloudProgressSilent() : Promise.resolve(false);
+ if(online)await syncFromDrive(true);
+ readerDatabaseReady=true;
+ if(incomingBoardLink)await resolveBoardLink();
+ await cloud;
+ if(online){
+  if(!incomingBoardLink && state.activeView==='home')restoreLastPosition(false);
   updateAccountButtonUi();
   updateMaskButtonsUi();
   updateTopNavigationUi();
-  renderActiveTab();
+  if(state.activeView==='home')renderActiveTab();
  }
- readerDatabaseReady=true;
- await resolveBoardLink();
 }
 
 /* Account-scoped interval review. Stored separately from source annotations and exam results. */

@@ -8185,7 +8185,7 @@ function renderLectureTab() {
 
  <div class="trans-box ${showTrans ? 'open' : ''}" id="pageTransBox">
  <span class="trans-label">📖 교재 영어 원문</span>
- <div data-ann-block="c:${c.cardId}:trans">${formatBodyHtml(c.translationKo || '')}</div>
+ <div data-ann-block="c:${c.cardId}:trans">${formatBodyHtml(c.translationKo || '').replace(/(\S[ \t]+)(?=•[ \t])/g, '$1<br>')}</div>
  </div>
 
  ${examCalloutHtml}

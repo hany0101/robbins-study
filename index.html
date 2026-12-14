@@ -615,7 +615,7 @@ body.resizing-split { cursor: col-resize !important; user-select: none !importan
   margin-bottom:18px; background:var(--surface); border:1px solid var(--line);
   border-left:3px solid var(--outline); border-radius:4px 12px 12px 4px; padding:15px 18px;
 }
-.trans-box { display:none; font:450 15px/1.85 var(--text); color:var(--secondary); }
+.trans-box { display:none; font:450 15px/1.85 var(--text); color:var(--secondary); white-space: pre-line; }
 .trans-box.open { display:block; }
 .trans-label { display:block; font-size:12px; color:var(--secondary); font-weight:700; margin-bottom:7px; user-select:none; }
 :is(.intro-line,.exp-p,.sum-box,.exam-point-body,.q-stem,.q-exp,.meta-row,.ddx-table,.html-tbl-box) { font-family:var(--text); letter-spacing:-.006em; }
@@ -3260,7 +3260,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  <button class="btn-top" id="btnMobMenu" onclick="toggleMobileTopMenu()" title="메뉴 열기/닫기">☰</button>
  </div>
  <div class="top-actions" id="topActionsBar">
- <button class="btn-top" id="btnGlobalTrans" onclick="toggleGlobalTrans()">📖 국문 직역 상시열기</button>
+ <button class="btn-top" id="btnGlobalTrans" onclick="toggleGlobalTrans()">📖 교재 영어 원문</button>
  <button class="btn-top" onclick="syncFromDrive(false)">🔄 새 단원 불러오기</button>
  <button class="btn-top" onclick="document.getElementById('localJsonInput').click()">📂 JSON 열기</button>
  <input type="file" id="localJsonInput" accept=".json" multiple style="display:none" onchange="loadLocalFiles(this.files)">
@@ -8121,14 +8121,14 @@ function renderLectureTab() {
  <h2 class="page-title"><span style="color:var(--muted);font-size:15px;margin-right:6px;">#${String(idx + 1).padStart(2, '0')}</span>${escapeHtml(c.title)}</h2>
  <div class="ref-links">
  ${fBtns}
- <button class="ref-btn" onclick="toggleSingleCardTrans()">📖 교재 국문 직역 ${showTrans ? '▲' : '▾'}</button>
+ <button class="ref-btn" onclick="toggleSingleCardTrans()">📖 교재 영어 원문 ${showTrans ? '▲' : '▾'}</button>
  ${topExamBtn}
  <button class="ref-btn" onclick="editMemo('${c.cardId}')">📝 메모</button>
  ${review.length?`<button type="button" class="ref-btn review-ref" onclick="goToPage(${total},true)" title="이 절의 문단 요약을 한 페이지에서 보기">절 마무리</button>`:''}
  </div>
 
  <div class="trans-box ${showTrans ? 'open' : ''}" id="pageTransBox">
- <span class="trans-label">교재 국문 직역본 (원문 100% 대응 · 의학용어 원어 유지)</span>
+ <span class="trans-label">📖 교재 영어 원문</span>
  <div data-ann-block="c:${c.cardId}:trans">${formatBodyHtml(c.translationKo || '')}</div>
  </div>
 

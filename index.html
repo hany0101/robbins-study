@@ -3194,6 +3194,27 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 @keyframes boardSlide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media(prefers-reduced-motion:reduce){#boardLinkStatus .board-line::before{animation:none;width:100%}}
 </style>
+<style>
+.reader-load[hidden],.reader-load [hidden]{display:none!important}
+.reader-load{display:flex;align-items:center;gap:14px;flex:none;min-height:43px;padding:8px clamp(14px,2vw,32px);background:var(--surface);color:var(--ink);border-bottom:1px solid var(--border);font:650 13px/1.45 var(--ui,system-ui);letter-spacing:-.02em}
+.reader-load .load-meter{flex:1;height:6px;min-width:62px;background:var(--border);position:relative;overflow:hidden}
+.reader-load .load-meter::before{content:'';display:block;width:36%;height:100%;background:#2868ab;animation:reader-load-run 1.4s ease-in-out infinite alternate}
+.reader-load time{min-width:3.4ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.reader-load[data-phase=done] .load-meter::before{animation:none;width:100%;background:#238a71}
+.reader-load[data-phase=failed] .load-label{flex:1;word-break:keep-all}
+.reader-load button{margin:0;border:1px solid var(--border);padding:6px 10px;background:var(--surface);font:inherit;color:var(--blue);cursor:pointer;white-space:nowrap}
+.reader-load .load-dismiss{padding:4px 8px;border:none;font-size:17px;line-height:1.1}
+:root[data-read-theme=dark] .reader-load .load-meter::before{background:#8dbdf5}
+:root[data-read-theme=dark] .reader-load[data-phase=done] .load-meter::before{background:#67c9b2}
+@keyframes reader-load-run{from{transform:translateX(0)}to{transform:translateX(178%)}}
+@media(prefers-reduced-motion:reduce){.reader-load .load-meter::before{animation:none;width:100%;opacity:.68}}
+@media(max-width:630px){
+ .reader-load{gap:6px 10px;flex-wrap:wrap;padding:8px 13px;font-size:12.5px}
+ .reader-load .load-label{flex:1;min-width:0}
+ .reader-load .load-meter{flex:1 0 100%;order:3;height:5px}
+ .reader-load[data-phase=failed] time{display:none}
+}
+</style>
 </head>
 <body>
 <dialog id="boardLinkStatus" aria-labelledby="boardLinkTitle" aria-describedby="boardLinkMessage">
@@ -3275,7 +3296,13 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  </div>
  </div>
  </header>
-
+ <div class="reader-load" hidden>
+  <span class="load-label" role="status" aria-live="polite" aria-atomic="true"></span>
+  <div class="load-meter" role="progressbar"></div>
+  <time aria-label="경과 시간"></time>
+  <button type="button" class="load-retry" hidden>다시 시도</button>
+  <button type="button" class="load-dismiss" aria-label="불러오기 알림 닫기" hidden>×</button>
+ </div>
  <div class="subbar">
  <nav class="nav-tabs">
  <button class="tab-btn active" data-tab="lecture" onclick="switchTab('lecture')">본문 해설</button>
@@ -3428,6 +3455,13 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  <label style="font-size:12px;font-weight:700;color:#475569;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer;">
  <input type="checkbox" id="tocShowAllCh" onchange="toggleTocShowAllChapters(this.checked)"> 미업로드 포함
  </label>
+ </div>
+ <div class="reader-load" hidden>
+  <span class="load-label" role="status" aria-live="polite" aria-atomic="true"></span>
+  <div class="load-meter" role="progressbar"></div>
+  <time aria-label="경과 시간"></time>
+  <button type="button" class="load-retry" hidden>다시 시도</button>
+  <button type="button" class="load-dismiss" aria-label="불러오기 알림 닫기" hidden>×</button>
  </div>
  <div class="toc-body">
  <aside class="toc-ch-col" id="tocChCol"></aside>
@@ -3998,6 +4032,7 @@ function toggleGateEye() {
  inp.type = inp.type === 'password' ? 'text' : 'password';
 }
 function lockSiteNow(remote) {
+ ++sectionIntent;
  questionReports.clearSession();
  if(document.getElementById('srDialog')?.open)srWorkspace.close();
  cancelBoardLink();
@@ -4056,7 +4091,6 @@ let state = {
  tocExpandedPackIds: {},
  tocSearchQuery: '',
  tocShowAllChapters: false,
- loadingChapterId: null
 };
 
 let progress = {
@@ -6716,16 +6750,32 @@ function cacheLocalChapter(list) {
  } catch (_) { try { localStorage.removeItem(LS_PACKS); } catch (_) {} }
 }
 
-function mergePacks(newPacks, silentPreservePos = false, replaceAll = false) {
+function mergePacks(newPacks, silentPreservePos = false, replaceAll = false, replaceChapter = null) {
  const map = {};
  if (!replaceAll) {
-  state.packs.forEach(p => { if (p && p.packId !== 'starter_guide') map[p.packId] = p; });
+  state.packs.forEach(p => { if (p && p.packId !== 'starter_guide' && chapterOf(p)!==replaceChapter) map[p.packId] = p; });
  }
  newPacks.forEach(p => { if (p && p.packId && p.packId !== 'starter_guide') map[p.packId] = p; });
  const list = Object.values(map).sort((a, b) => (a.packOrder || 0) - (b.packOrder || 0));
  state.packs = list.length ? list : [STARTER_PACK];
 
- const saved = savePacksToIdb(newPacks, replaceAll);
+ // Replace changed sections atomically, and only after validation.
+ const saved = replaceChapter ? writePackCache(store=>{
+  const ids=new Set(newPacks.map(p=>p.packId));
+  const keys=store.getAllKeys();
+  keys.onsuccess=()=>{
+   for(const id of keys.result){
+    if(ids.has(id))continue;
+    if(/^ch\d{2}_/i.test(id)){
+     if(chapterOf({packId:id})===replaceChapter)store.delete(id);
+    }else{
+     const entry=store.get(id);
+     entry.onsuccess=()=>{if(entry.result&&chapterOf(entry.result)===replaceChapter)store.delete(id);};
+    }
+   }
+   for(const pack of newPacks)store.put(pack,pack.packId);
+  };
+ }) : savePacksToIdb(newPacks, replaceAll);
 
  if (replaceAll) {
   state.packsMeta = list.map(buildMetaFromPack);
@@ -6802,9 +6852,22 @@ function findPositionFromProgress() {
  if (lp.cardId) {
   for (const p of state.packs) {
    if (!p || p.packId === 'starter_guide' || !Array.isArray(p.cards)) continue;
-   const cIdx = p.cards.findIndex(c => c.cardId === lp.cardId);
+   const cIdx = p.cards.findIndex(c => c.cardId === lp.cardId &&
+    (!lp.cardTitle || c.title===lp.cardTitle || p.packId===lp.packId));
    if (cIdx >= 0) return { packId: p.packId, pageIndex: cIdx, pack: p, card: p.cards[cIdx] };
   }
+ }
+ // Imports may reuse a numeric ID for a different topic. A unique matching
+ // title in the original chapter is safer than an unrelated paragraph.
+ if(lp.cardTitle && lp.chapterId){
+  const found=[];
+  for(const p of state.packs){
+   if(chapterOf(p)!==lp.chapterId)continue;
+   (p.cards||[]).forEach((card,pageIndex)=>{
+    if(card.title===lp.cardTitle)found.push({packId:p.packId,pageIndex,pack:p,card});
+   });
+  }
+  if(found.length===1)return found[0];
  }
  // 2) Fallback to packId + pageIndex
  if (lp.packId) {
@@ -6842,11 +6905,49 @@ function recordLastPosition() {
  saveLocalState(true);
 }
 
-const chapterRequests=new Map();
-// A response started under an older manifest must never refill a cleared cache.
-let driveSyncId = 0, packCacheEpoch = 0;
+let homeChapterChosen=false;
+const chapterRequests = new Map();
+let driveSignature='', expectedFiles=0;
+function storeDriveCatalog(){
+ try{localStorage.setItem(LS_MANIFEST, JSON.stringify(state.packsMeta));}
+ catch(_){try{localStorage.removeItem(LS_MANIFEST);}catch(_){}}
+}
+// A Drive scan can count all files but skip individual reads while building
+// its cached outline. Repair only a confirmed deficit, never a deleted section.
+function recoverOutline(cid,metas,packs){
+ const deficit=expectedFiles-state.packsMeta.length;
+ if(!driveSignature || deficit<=0 || !Array.isArray(packs) ||
+    packs.length<=metas.length || packs.length-metas.length>deficit)return null;
+ const known=new Set(state.packsMeta.map(m=>m.packId));
+ const extra=[];
+ for(const p of packs){
+  if(known.has(p?.packId))continue;
+  if(typeof p?.packId!=='string' || !/^ch[0-9]{2}_[a-zA-Z0-9_-]+$/.test(p.packId) ||
+     !p.packId.startsWith(cid+'_') || chapterOf(p)!==cid || !Array.isArray(p.cards) ||
+     !p.cards.length || !p.cards.every(c=>c?.cardId))return null;
+  extra.push({...buildMetaFromPack(p),updated:revisionOf(p)||'recovered:'+driveSignature});
+ }
+ const order=(a,b)=>(a.packOrder||0)-(b.packOrder||0);
+ const expanded=[...metas,...extra].sort(order);
+ const fresh=chapterPayload(cid,expanded,packs);
+ if(!fresh || !chapterMatches(cid,expanded,fresh))return null;
+ state.packsMeta=[...state.packsMeta,...extra].sort(order);
+ storeDriveCatalog();
+ return fresh;
+}
+let driveSyncId = 0, packCacheEpoch = 0, sectionIntent = 0, pendingCatalog = null;
 function revisionOf(p) {
  return String(p?._updated ?? p?.updated ?? '');
+}
+function chapterVersion(metas) {
+ return JSON.stringify((metas||[]).map(m=>[m.packId,m.updated,m.cardCount]));
+}
+function validSection(p,m) {
+ if (!p || !m || !Array.isArray(p.cards)) return false;
+ if (m.cardCount!=null && p.cards.length!==Number(m.cardCount)) return false;
+ // Renumbering sometimes keeps the file name but moves paragraphs between sections.
+ return !m.cardOutline?.length || (m.cardOutline.length===p.cards.length &&
+  m.cardOutline.every((c,i)=>!c.cardId || c.cardId===p.cards[i]?.cardId));
 }
 function chapterMatches(cid, metas, packs = state.packs, requested = '') {
  if (!metas?.length) return false;
@@ -6855,7 +6956,7 @@ function chapterMatches(cid, metas, packs = state.packs, requested = '') {
  for (const p of packs) {
   if (!p || p.packId === 'starter_guide' || chapterOf(p) !== cid) continue;
   const m = expected.get(p.packId);
-  if (!m || !Array.isArray(p.cards) || revisionOf(p) !== String(m.updated ?? '')) return false;
+  if (!validSection(p,m) || revisionOf(p) !== String(m.updated ?? '')) return false;
   expected.delete(p.packId);
  }
  return expected.size === 0;
@@ -6867,96 +6968,202 @@ function chapterPayload(cid, metas, packs) {
  const fresh = [];
  for (const m of metas) {
   const p = byId.get(m.packId);
-  if (!p || chapterOf(p) !== cid || !Array.isArray(p.cards) ||
+  if (!validSection(p,m) || chapterOf(p) !== cid ||
       (revisionOf(p) && revisionOf(p) !== String(m.updated ?? ''))) return null;
-  // Drive's file modification time normally travels only in action=manifest.
   fresh.push({...p, _updated:m.updated});
  }
  return fresh;
 }
-async function ensureChapterLoaded(chapterId, background = false, requested = '', alreadyCleared = false) {
- const cid = String(chapterId || '').toLowerCase();
- if (!cid) return false;
- const key = JSON.stringify([userEpoch,packCacheEpoch,getEffectiveApiUrl(),cid]);
- const metas = getUploadedChaptersMap()[cid] || [];
- if (!metas.length) return false;
- if (chapterMatches(cid,metas,state.packs,requested)) return true;
- let job = chapterRequests.get(key);
- if (!job) {
-  job = loadChapterSections(cid,metas,background,alreadyCleared);
-  chapterRequests.set(key,job);
+// A chapter is returned as a single JSON document. Show real elapsed time
+// during the wait instead of inventing percentages for the Drive scan.
+const readerLoad=(()=>{
+ const panels=[...document.querySelectorAll('.reader-load')];
+ let entry=null,serial=0,timer,closeTimer;
+ const active=token=>entry && entry.token===token && entry.epoch===userEpoch;
+ function hide(){
+  clearInterval(timer);clearTimeout(closeTimer);
+  for(const panel of panels)panel.hidden=true;
+  entry=null;
  }
- try { return await job && chapterMatches(cid,getUploadedChaptersMap()[cid],state.packs,requested); }
- finally { if (chapterRequests.get(key) === job) chapterRequests.delete(key); }
-}
-async function loadChapterSections(cid, metas, background, alreadyCleared) {
- const url = getEffectiveApiUrl();
- if (!url) return false;
- const epoch = packCacheEpoch, account = userEpoch;
- const activeId = state.activePackId;
- const visible = state.packs.find(p=>p.packId===activeId);
- const cardId = visible?.cards?.[state.activePageIndex]?.cardId || (progress.lastPosition?.packId===activeId && progress.lastPosition.cardId);
- const current = () => epoch === packCacheEpoch && account === userEpoch && url === getEffectiveApiUrl();
- if (!background) {
-  state.loadingChapterId = cid;
-  if (!incomingBoardLink) showToast('📘 '+cid.toUpperCase()+' 단원 데이터를 불러오는 중...');
+ function time(){
+  if(!entry)return;
+  if(entry.epoch!==userEpoch){hide();return;}
+  const seconds=Math.floor((performance.now()-entry.start)/1000);
+  const str=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+  for(const panel of panels)panel.querySelector('time').textContent=str;
  }
- try {
-  if (!alreadyCleared) await dropCachedChapters(new Set([cid]));
-  if (!current()) return false;
-  const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=chapter&chapterId=' + encodeURIComponent(cid), {cache:'no-store'});
-  const d = await r.json();
-  if (!current() || !d?.ok || (d.chapterId && String(d.chapterId).toLowerCase() !== cid)) return false;
-  const fresh = chapterPayload(cid,metas,d.packs);
-  if (!fresh || !chapterMatches(cid,getUploadedChaptersMap()[cid],fresh)) return false;
-  if (state.activeView==='study' && state.activePackId===activeId &&
-      (metas.some(m=>m.packId===activeId) || chapterOf(visible || {packId:activeId})===cid)) {
-   const moved = cardId && fresh.find(p=>p.cards.some(c=>c.cardId===cardId));
-   const target = moved || fresh.find(p=>p.packId===activeId) || fresh[0];
-   state.activePackId = target.packId;
-   state.activePageIndex = moved ? target.cards.findIndex(c=>c.cardId===cardId) :
-    target.packId===activeId ? Math.min(state.activePageIndex,Math.max(0,target.cards.length-1)) : 0;
+ function paint(token,phase,label){
+  if(!active(token))return;
+  entry.phase=phase;
+  const done=phase==='done',fail=phase==='failed';
+  for(const panel of panels){
+   panel.hidden=false;panel.dataset.phase=phase;
+   const status=panel.querySelector('.load-label');
+   if(status.textContent!==label)status.textContent=label;
+   const meter=panel.querySelector('.load-meter');
+   meter.hidden=fail;
+   meter.setAttribute('aria-label',label);
+   if(done)meter.setAttribute('aria-valuenow','100');else meter.removeAttribute('aria-valuenow');
+   panel.querySelector('.load-retry').hidden=!fail;
+   panel.querySelector('.load-dismiss').hidden=!fail;
   }
-  await mergePacks(fresh,true,false);
-  return current();
- } catch (_) { return false; }
- finally {
-  if (!background && epoch === packCacheEpoch && state.loadingChapterId === cid) state.loadingChapterId = null;
+  time();
+  if(done||fail)clearInterval(timer);
+  if(done)closeTimer=setTimeout(hide,1900);
  }
+ function begin(cid,phase,label){
+  const keep=entry && !['failed','done'].includes(entry.phase) &&
+   entry.epoch===userEpoch && (!entry.cid || entry.cid===cid);
+  const start=keep?entry.start:performance.now();
+  hide();
+  const token=++serial;
+  entry={token,cid,start,epoch:userEpoch};
+  paint(token,phase,label);
+  timer=setInterval(time,1000);
+  return token;
+ }
+ function finish(token,ok,count){
+  if(!active(token))return;
+  const name=entry.cid?entry.cid.toUpperCase()+' 단원':'목차';
+  paint(token,ok?'done':'failed',ok?name+' 불러오기 완료'+(count?' · '+count+'개 절':''):name+' 불러오기 실패');
+ }
+ for(const panel of panels){
+  panel.querySelector('.load-dismiss').onclick=hide;
+  panel.querySelector('.load-retry').onclick=()=>{
+   const retry=entry?.retry, cid=entry?.cid;
+   hide();
+   if(retry && retry.ticket===sectionIntent)retry.open();
+   else syncFromDrive(false,cid||'');
+  };
+ }
+ function retrySection(cid,ticket,open){
+  if(entry?.cid===cid && entry.phase==='failed')entry.retry={ticket,open};
+ }
+ return {begin,finish,hide,paint,retrySection};
+})();
+// Apps Script may spend tens of seconds scanning Drive. Keep one catalog request
+// for simultaneous startup, manual refresh and section selections.
+async function readDriveJson(url, timeout) {
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const r=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!r.ok)throw new Error('Drive HTTP '+r.status);
+  return await r.json();
+ }finally{clearTimeout(timer);}
+}
+function requestCatalog(url) {
+ const key=JSON.stringify([userEpoch,packCacheEpoch,url]);
+ if(pendingCatalog?.key===key)return pendingCatalog.promise;
+ const promise=readDriveJson(url+(url.includes('?')?'&':'?')+'action=manifest',180000)
+  .finally(()=>{if(pendingCatalog?.promise===promise)pendingCatalog=null;});
+ pendingCatalog={key,promise};
+ return promise;
+}
+async function ensureChapterLoaded(chapterId, background=false, requested='') {
+ const cid=String(chapterId||'').toLowerCase();
+ if(!cid)return false;
+ const account=userEpoch,epoch=packCacheEpoch,url=getEffectiveApiUrl();
+ const current=()=>account===userEpoch && epoch===packCacheEpoch && url===getEffectiveApiUrl();
+ const group=()=>getUploadedChaptersMap()[cid]||[];
+ if(chapterMatches(cid,group(),state.packs,requested)){
+  if(!background && !pendingCatalog)readerLoad.hide();
+  return true;
+ }
+ if(!url)return false;
+ const title=cid.toUpperCase()+' '+(getChapterCatalogEntry(cid)?.ko||'');
+ const token=background?null:readerLoad.begin(cid,'checking',title+' · 목차 확인 중');
+ if(pendingCatalog){
+  try{await pendingCatalog.promise;}catch(_){/* use the saved outline if available */}
+ }
+ for(let attempt=0;attempt<2 && current();attempt++){
+  const metas=group();
+  if(!metas.length){readerLoad.finish(token,false);return false;}
+  if(chapterMatches(cid,metas,state.packs,requested)){readerLoad.finish(token,true,metas.length);return true;}
+  const version=chapterVersion(metas);
+  const key=JSON.stringify([account,epoch,url,cid,version]);
+  let job=chapterRequests.get(key);
+  if(!job){
+   const valid=()=>current() && chapterVersion(group())===version;
+   job=loadChapterSections(cid,metas,url,valid).finally(()=>chapterRequests.delete(key));
+   chapterRequests.set(key,job);
+  }
+  readerLoad.paint(token,'loading',title+' · '+metas.length+'개 절 불러오는 중');
+  const result=await job;
+  if(!current())return false;
+  // An update to a different chapter must not invalidate this response.
+  if(chapterVersion(group())!==version && !chapterMatches(cid,group()))continue;
+  if(result==='mismatch' && !background && !attempt){
+   readerLoad.paint(token,'checking',title+' · 변경된 목차 확인 중');
+   // A stale list can have the correct chapter count and different section IDs.
+   if(!await syncFromDrive(true,cid,true)){
+    if(current())readerLoad.finish(token,false);
+    return false;
+   }
+   continue;
+  }
+  const complete=chapterMatches(cid,group());
+  readerLoad.finish(token,complete,group().length);
+  return complete && (!requested || group().some(m=>m.packId===requested));
+ }
+ if(current())readerLoad.finish(token,false);
+ return false;
+}
+async function loadChapterSections(cid,metas,url,valid) {
+ const path=url+(url.includes('?')?'&':'?')+'action=chapter&chapterId='+encodeURIComponent(cid);
+ try{
+  const d=await readDriveJson(path,105000);
+  if(!valid() || !d?.ok || (d.chapterId && String(d.chapterId).toLowerCase()!==cid))return 'failed';
+  const fresh=chapterPayload(cid,metas,d.packs)||recoverOutline(cid,metas,d.packs);
+  if(!fresh || !chapterMatches(cid,getUploadedChaptersMap()[cid],fresh))return 'mismatch';
+  // Resolve position after the request, since the reader might have navigated.
+  const visible=getActivePack(),activeId=state.activePackId;
+  if(state.activeView==='study' && chapterOf(visible)===cid){
+   const card=visible.cards?.[state.activePageIndex];
+   const moved=card?.cardId && fresh.find(p=>p.cards.some(c=>c.cardId===card.cardId && c.title===card.title));
+   const target=moved || fresh.find(p=>p.packId===activeId) || fresh[0];
+   state.activePackId=target.packId;
+   state.activePageIndex=moved?target.cards.findIndex(c=>c.cardId===card.cardId):
+    target.packId===activeId?Math.min(state.activePageIndex,Math.max(0,target.cards.length-1)):0;
+  }
+  await mergePacks(fresh,true,false,cid);
+  return 'loaded';
+ }catch(_){return 'failed';}
 }
 
 function sectionChapter(id,hint) {
  const m = state.packsMeta.find(p=>p.packId===id);
  return m ? chapterOf(m) : String(hint || chapterOf(state.packs.find(p=>p.packId===id) || {packId:id})).toLowerCase();
 }
-async function requireSection(id,cid) {
- if (id==='starter_guide') return state.packs.includes(STARTER_PACK);
- const account=userEpoch, epoch=packCacheEpoch;
- if (await ensureChapterLoaded(cid,false,id)) return true;
- if (account!==userEpoch) return false;
- // The server may have published a new section list while this page was open.
- // Retry from the manifest once. Never substitute another section for a removed ID.
- if (epoch!==packCacheEpoch) return chapterMatches(cid,getUploadedChaptersMap()[cid],state.packs,id);
- await syncFromDrive(true,cid);
- if (account!==userEpoch) return false;
- const metas=getUploadedChaptersMap()[cid] || [];
- if (chapterMatches(cid,metas,state.packs,id)) return true;
- if (!metas.some(m=>m.packId===id)) {
+async function requireSection(id,cid,ticket=sectionIntent) {
+ if (id==='starter_guide')return state.packs.includes(STARTER_PACK);
+ const account=userEpoch, epoch=packCacheEpoch, url=getEffectiveApiUrl();
+ const current=()=>ticket===sectionIntent && account===userEpoch && epoch===packCacheEpoch && url===getEffectiveApiUrl();
+ if(await ensureChapterLoaded(cid,false,id))return current();
+ if(!current())return false;
+ // Do not redownload a full chapter when the requested ID was retired.
+ const metas=getUploadedChaptersMap()[cid]||[];
+ if(!metas.some(m=>m.packId===id)){
   state.homeSelectedChId=cid;
   state.tocSelectedChId=cid;
-  if (state.activeView==='home') renderHomeView();
-  else { openTocDrawer(); state.tocSelectedChId=cid; renderTocDrawer(); }
+  if(state.activeView==='home')renderHomeView();
+  if(state.activeView!=='home'&&!document.getElementById('tocDrawerModal')?.classList.contains('open'))openTocDrawer();
+  state.tocSelectedChId=cid;renderTocDrawer();
   showToast('단원 구성이 바뀌었습니다. 새 목차에서 절을 선택해 주세요.');
- } else showToast('단원 데이터를 받지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
+ }
  return false;
 }
 
 async function openPackFromNav(packId, pageIdx = 0, targetTab = 'lecture', chapterIdHint = '', recap=false) {
  cancelBoardLink();
  invalidateSummaryRequest();
+ const ticket=++sectionIntent;
+ const hintCh=sectionChapter(packId,chapterIdHint);
+ if (!await requireSection(packId,hintCh,ticket) || ticket!==sectionIntent) {
+  if(ticket===sectionIntent)readerLoad.retrySection(hintCh,ticket,()=>openPackFromNav(packId,pageIdx,targetTab,hintCh,recap));
+  return;
+ }
  closeTocDrawer();
- const hintCh = sectionChapter(packId,chapterIdHint);
- if (!await requireSection(packId,hintCh)) return;
  state.activeView = 'study';
  state.activeStudyTab = targetTab || 'lecture';
  selectPack(packId, pageIdx, true, false,recap);
@@ -7045,6 +7252,7 @@ async function stepPage(delta) {
 
 // ==================== HOME DASHBOARD VIEW ====================
 function openHomeView() {
+ ++sectionIntent;
  cancelBoardLink();
  invalidateSummaryRequest();
  exitAllEditModes();
@@ -7055,13 +7263,27 @@ function openHomeView() {
 }
 
 async function resumeLastStudy() {
+ const ticket=++sectionIntent;
  const lp = progress.lastPosition;
+ if(pendingCatalog && !state.packsMeta.length){
+  try{await pendingCatalog.promise;}catch(_){return;}
+  if(ticket!==sectionIntent)return;
+ }
  if (lp && lp.chapterId) {
-  await ensureChapterLoaded(lp.chapterId);
+  if(!await ensureChapterLoaded(lp.chapterId) || ticket!==sectionIntent){
+   if(ticket===sectionIntent)showToast('이어서 공부할 단원을 받지 못했습니다. 다시 시도해 주세요.');
+   return;
+  }
  }
  const res = findPositionFromProgress();
  if (res) {
   await openPackFromNav(res.packId, res.pageIndex, 'lecture', res.pack.chapterId,!!lp?.recap);
+  return;
+ }
+ if(lp?.chapterId && getUploadedChaptersMap()[lp.chapterId]){
+  state.homeSelectedChId=lp.chapterId;
+  renderHomeView();
+  showToast('이전 학습 위치가 변경되었습니다. 최신 목차에서 절을 선택해 주세요.');
   return;
  }
  const chMap = getUploadedChaptersMap();
@@ -7112,9 +7334,20 @@ async function jumpToSavedQuestions(filterType) {
 }
 
 async function selectHomeChapter(chId) {
+ const ticket=++sectionIntent;
  cancelBoardLink();
  invalidateSummaryRequest();
  const cid = String(chId || '').toLowerCase();
+ if(!state.packsMeta.length && pendingCatalog){
+  homeChapterChosen=true;
+  state.homeSelectedChId=cid;
+  try{await pendingCatalog.promise;}catch(_){return;}
+  if(ticket!==sectionIntent)return;
+  if(getUploadedChaptersMap()[cid]?.length){
+   document.getElementById('homeExpandedPanel')?.scrollIntoView({block:'nearest'});
+   return;
+  }
+ }
  const chMap = getUploadedChaptersMap();
  if (!chMap[cid] || !chMap[cid].length) {
   showToast('아직 업로드되지 않은 단원입니다.');
@@ -7125,6 +7358,7 @@ async function selectHomeChapter(chId) {
   renderHomeView();
   return;
  }
+ homeChapterChosen=true;
  state.homeSelectedChId = cid;
  renderHomeView();
  ensureChapterLoaded(cid).then(ok => { if (ok && state.activeView === 'home') renderHomeView(); });
@@ -7154,7 +7388,7 @@ function renderHomeView() {
  const wrongCnt = Object.keys(progress.wrongNotes || {}).length;
  const bmCnt = Object.keys(progress.bookmarks || {}).length;
 
- if (state.homeSelectedChId && !chMap[state.homeSelectedChId]) {
+ if (uploadedChIds.length && state.homeSelectedChId && !chMap[state.homeSelectedChId]) {
   state.homeSelectedChId = uploadedChIds[0] || '';
  }
 
@@ -7253,20 +7487,21 @@ function renderHomeView() {
  const chGridHtml = catalogList.map(c => {
   const metas = chMap[c.id] || [];
   const isReady = metas.length > 0;
+  const waiting=!uploadedChIds.length && !readerDatabaseReady;
   const isSel = state.homeSelectedChId === c.id;
   const cardSum = metas.reduce((a, m) => a + (m.cardCount || 0), 0);
   const qSum = metas.reduce((a, m) => a + (m.qCount || 0), 0);
-  return `<div class="home-ch-card ${isReady ? 'ready' : 'locked'} ${isSel ? 'selected' : ''}" onclick="${isReady ? `selectHomeChapter('${c.id}')` : ''}">
+  return `<div class="home-ch-card ${isReady ? 'ready' : 'locked'} ${isSel ? 'selected' : ''}" onclick="${isReady || waiting ? `selectHomeChapter('${c.id}')` : ''}">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
     <span class="ch-num-badge">Ch ${String(c.num).padStart(2, '0')}</span>
-    <span class="ch-status-pill ${isReady ? 'on' : 'off'}">${isReady ? `학습 가능 · ${metas.length}개 절` : '준비 중'}</span>
+    <span class="ch-status-pill ${isReady ? 'on' : 'off'}">${isReady ? `학습 가능 · ${metas.length}개 절` : waiting?'목차 확인 중':'준비 중'}</span>
    </div>
    <div>
     <div class="home-ch-ko">${escapeHtml(c.ko)}</div>
     <div class="home-ch-en">${escapeHtml(c.en)}</div>
    </div>
    <div style="font-size:11.8px;font-weight:700;color:${isReady ? 'var(--blue)' : '#94a3b8'};display:flex;justify-content:space-between;align-items:center;">
-    <span>${isReady ? `문단 ${cardSum} · 문제 ${qSum}` : '업로드 대기'}</span>
+    <span>${isReady ? `문단 ${cardSum} · 문제 ${qSum}` : waiting?'':'업로드 대기'}</span>
     ${isReady ? `<span>${isSel ? '펼쳐짐 ▴' : '절 보기 ▾'}</span>` : ''}
    </div>
   </div>`;
@@ -7338,12 +7573,14 @@ function renderHomeView() {
 
 // ==================== HIERARCHICAL TOC DRAWER (CHAPTER -> SECTION -> PARAGRAPH) ====================
 function openTocDrawer() {
+ ++sectionIntent;
  cancelBoardLink();
  if(state.pendingSummary)invalidateSummaryRequest();
  exitAllEditModes();
  const pack = getActivePack();
  const chMap = getUploadedChaptersMap();
- const curCh = (pack && pack.chapterId && pack.chapterId !== 'guide')
+ const curCh = (state.activeView==='home' && state.homeSelectedChId && chMap[state.homeSelectedChId]) ?
+  state.homeSelectedChId : (pack && pack.chapterId && pack.chapterId !== 'guide')
   ? String(pack.chapterId).toLowerCase()
   : (Object.keys(chMap).sort()[0] || 'ch01');
  state.tocSelectedChId = curCh;
@@ -7361,6 +7598,7 @@ function openTocDrawer() {
 }
 
 function closeTocDrawer() {
+ ++sectionIntent;
  if(state.pendingSummary)invalidateSummaryRequest();
  document.getElementById('tocDrawerModal')?.classList.remove('open');
 }
@@ -7376,6 +7614,7 @@ function toggleTocShowAllChapters(checked) {
 }
 
 async function selectTocChapter(chId) {
+ ++sectionIntent;
  if(state.pendingSummary)invalidateSummaryRequest();
  const cid = String(chId || '').toLowerCase();
  state.tocSelectedChId = cid;
@@ -7443,7 +7682,7 @@ function renderTocDrawer() {
    const chShort = cat ? `Ch ${String(cat.num).padStart(2, '0')}` : cid.toUpperCase();
    (chMap[cid] || []).forEach((m, idx) => {
     const sp = parseCleanSectionParts(m.partTitle, idx + 1);
-    const fullPack = state.packs.find(p => p.packId === m.packId);
+    const fullPack = state.packs.find(p => p.packId === m.packId && revisionOf(p)===String(m.updated??''));
     const outline = fullPack && Array.isArray(fullPack.cards)
      ? fullPack.cards.map(c => ({ cardId: c.cardId, title: c.title, section: c.section }))
      : (m.cardOutline || []);
@@ -7494,7 +7733,7 @@ function renderTocDrawer() {
   const sp = parseCleanSectionParts(m.partTitle, idx + 1);
   const isActPack = (state.activeView === 'study' && curPack && curPack.packId === m.packId);
   const isExpanded = !!state.tocExpandedPackIds[m.packId];
-  const fullPack = state.packs.find(p => p.packId === m.packId);
+  const fullPack = state.packs.find(p => p.packId === m.packId && revisionOf(p)===String(m.updated??''));
   const outline = fullPack && Array.isArray(fullPack.cards)
    ? fullPack.cards.map(c => ({ cardId: c.cardId, title: c.title, section: c.section }))
    : (m.cardOutline || []);
@@ -7928,10 +8167,13 @@ async function resetChapterCache() {
   // Invalidate all pending replies before clearing either persistent store.
   ++driveSyncId;
   ++packCacheEpoch;
+  driveSignature='';expectedFiles=0;
   chapterRequests.clear();
+  readerLoad.hide();
+  pendingCatalog=null;
+  ++sectionIntent;
   srExtraPacks.clear();
   invalidateSummaryRequest();
-  state.loadingChapterId = null;
   state.tocExpandedPackIds = {};
   state.packs = [STARTER_PACK];
   state.packsMeta = [];
@@ -7953,58 +8195,69 @@ async function resetChapterCache() {
  } finally { button.disabled = false; }
 }
 
-async function syncFromDrive(silent = false, preferredChapter = '') {
+async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly = false) {
  const url = getEffectiveApiUrl();
  if (!url) { if (!silent) openAccountModal(); return false; }
  const syncId = ++driveSyncId, account = userEpoch;
  const current = () => syncId === driveSyncId && account === userEpoch && url === getEffectiveApiUrl();
- if (!silent) showToast('🔄 구글 드라이브에서 최신 단원 목차를 동기화하는 중...');
+ const token=catalogOnly?null:readerLoad.begin(preferredChapter,'checking','최신 단원 목차 확인 중');
  const sep = url.includes('?') ? '&' : '?';
  try {
   // 1) Try v4 fast manifest + on-demand chapter fetch first
-  const mRes = await fetch(url + sep + 'action=manifest', {cache:'no-store'});
-  const mData = await mRes.json();
+  const mData = await requestCatalog(url);
   if (!current()) return false;
   if (mData && mData.ok && Array.isArray(mData.packsMeta) && mData.packsMeta.length) {
-   const meta = mData.packsMeta;
+   const meta = mData.packsMeta.slice();
    if (!meta.every(m => m?.packId)) throw new Error('Invalid pack manifest');
    const byId = new Map(meta.map(m => [m.packId, m]));
    if (byId.size !== meta.length) throw new Error('Duplicate pack IDs in manifest');
+   const signature=/^(\d+):\d+$/.exec(mData.signature||'');
+   driveSignature=signature?.[0]||'';
+   expectedFiles=signature?Number(signature[1]):meta.length;
+   if(expectedFiles>meta.length){
+    // Only carry repairs for this exact server revision, across reloads.
+    const saved=state.packsMeta.filter(m=>m.updated==='recovered:'+driveSignature && !byId.has(m.packId));
+    if(meta.length+saved.length<=expectedFiles)meta.push(...saved);
+   }
    const availChs = [...new Set(meta.map(chapterOf))].sort();
 
-   // Resolve the visible chapter before evicting its old sections.
-   const active = getActivePack();
-   const lp = progress.lastPosition;
-   const targetCh = [preferredChapter, incomingBoardLink?.target?.chapter,
-    state.activeView === 'study' ? chapterOf(byId.get(state.activePackId) || (active === STARTER_PACK ? lp : active)) : !silent && state.homeSelectedChId,
-    lp && chapterOf(lp), chapterOf(active), availChs[0]].find(cid => availChs.includes(cid));
-   ++packCacheEpoch;
-   state.loadingChapterId = null;
+   const active=getActivePack(), lp=progress.lastPosition;
+   const tocOpen=document.getElementById('tocDrawerModal')?.classList.contains('open');
+   const targetCh=[preferredChapter,incomingBoardLink?.target?.chapter,
+    tocOpen && state.tocSelectedChId,
+    state.activeView==='study' && chapterOf(active),
+    homeChapterChosen && state.homeSelectedChId,
+    lp && chapterOf(lp),state.homeSelectedChId,chapterOf(active),availChs[0]].find(cid=>availChs.includes(cid));
    srExtraPacks.clear();
    state.packsMeta = meta.sort((a, b) => (a.packOrder || 0) - (b.packOrder || 0));
-   try { localStorage.setItem(LS_MANIFEST, JSON.stringify(state.packsMeta)); }
-   catch (_) { try { localStorage.removeItem(LS_MANIFEST); } catch (_) {} }
+   storeDriveCatalog();
    const groups = getUploadedChaptersMap();
-   const expired = new Set(), reload = new Set();
-   for (const cid of new Set(state.packs.filter(p=>p.packId!=='starter_guide').map(chapterOf))) {
-    if (chapterMatches(cid,groups[cid]) && groups[cid].every(m=>m.updated!=null && m.updated!=='')) continue;
-    expired.add(cid);
-    if (cid !== targetCh && groups[cid]) reload.add(cid);
+   // Show the new outline before downloading a chapter. Keep the last working
+   // revision until a complete replacement is ready. Only prune deleted chapters.
+   const removed=new Set(),reload=[];
+   for(const cid of new Set(state.packs.filter(p=>p.packId!=='starter_guide').map(chapterOf))){
+    if(!groups[cid]){if(meta.length>=expectedFiles)removed.add(cid);}
+    else if(cid!==targetCh && !chapterMatches(cid,groups[cid]))reload.push(cid);
    }
-   if (expired.size) await dropCachedChapters(expired);
-   if (!current()) return false;
-   const ok = await ensureChapterLoaded(targetCh,false,'',expired.has(targetCh));
-   if (!current()) return false;
-   // Refresh only previously cached chapters, one at a time, without blocking startup or deep links.
-   const refreshRemaining = async () => {
-    for (const cid of reload) {
-     if (!current()) break;
-     await ensureChapterLoaded(cid,true,'',true);
+   if(removed.size)await dropCachedChapters(removed);
+   if(!current())return false;
+   updateTopNavigationUi();
+   if(state.activeView==='home')renderHomeView();
+   if(tocOpen)renderTocDrawer();
+   if(catalogOnly)return true;
+   const cached=chapterMatches(targetCh,groups[targetCh]);
+   const ok=cached || await ensureChapterLoaded(targetCh);
+   if(cached)readerLoad.finish(token,true,preferredChapter?groups[targetCh].length:meta.length);
+   if(!current())return false;
+   const refreshRemaining=async()=>{
+    for(const cid of reload){
+     if(!current())break;
+     await ensureChapterLoaded(cid,true);
     }
    };
    void refreshRemaining();
    if (!ok) {
-    if (!silent) showToast('단원 내용을 새로 받지 못했습니다. 새 단원 불러오기를 다시 눌러 주세요.');
+    readerLoad.finish(token,false);
     return false;
    }
    if (state.activeView === 'study') {
@@ -8015,25 +8268,25 @@ async function syncFromDrive(silent = false, preferredChapter = '') {
    updateTopNavigationUi();
    if (document.getElementById('tocDrawerModal')?.classList.contains('open')) renderTocDrawer();
    if (!silent || state.activeView === 'home' || getActivePack() !== active) renderActiveTab();
-   if (!silent) showToast(`✅ 단원 동기화 완료 (${availChs.length}개 챕터 · ${state.packsMeta.length}개 절)`);
+
    return true;
   }
 
+  if(catalogOnly)return false;
   // 2) Graceful fallback to legacy v3 action=packs (works immediately even before Code.gs update!)
-  const res = await fetch(url + sep + 'action=packs', {cache:'no-store'});
-  const data = await res.json();
+  const data = await readDriveJson(url+sep+'action=packs',180000);
   if (!current()) return false;
   if (data.ok && Array.isArray(data.packs) && data.packs.length) {
    ++packCacheEpoch;
+   driveSignature='';expectedFiles=0;
    srExtraPacks.clear();
    await mergePacks(data.packs, silent, true);
    if (!current()) return false;
-   if (!silent) showToast(`✅ 드라이브 단원 동기화 완료 (${data.packs.length}개 절)`);
+   readerLoad.finish(token,true,data.packs.length);
    return true;
   }
- } catch (err) {
-  if (!silent && current()) showToast('서버 연결 실패: 네트워크 또는 서버 설정을 확인하세요.');
- }
+ } catch (_) { /* keep the previous catalog on connection errors */ }
+ if(current())readerLoad.finish(token,false);
  return false;
 }
 
@@ -8628,7 +8881,8 @@ function chapterOutline(cid) {
   if (!meta.length) byId.set(p.packId,buildMetaFromPack(p));
  }
  return [...byId.values()].sort((a,b)=>(Number(a.packOrder)||0)-(Number(b.packOrder)||0)).map((m,index)=>{
-  const pack=cached.get(m.packId);
+  const stored=cached.get(m.packId);
+  const pack=stored && revisionOf(stored)===String(m.updated??'') ? stored : null;
   const part=parseCleanSectionParts(pack?.partTitle || m.partTitle,index+1);
   return {pack,meta:m,index,num:part.numStr,title:part.cleanTitle||'제목 없음'};
  });
@@ -8641,6 +8895,7 @@ function invalidateSummaryRequest() {
  state.pendingSummary='';
 }
 async function openChapterSummary(id) {
+ ++sectionIntent;
  cancelBoardLink();
  const cid=String(id || chapterOf(getActivePack())).toLowerCase();
  if (state.pendingSummary===cid) return;
@@ -8657,7 +8912,7 @@ async function openChapterSummary(id) {
  } catch (_) { /* The matching cached sections remain usable offline. */ }
  if (ticket!==state.summaryTicket || epoch!==userEpoch) return;
  state.pendingSummary='';
- const available=chapterOutline(cid).filter(row=>row.pack);
+ const available=chapterMatches(cid,getUploadedChaptersMap()[cid])?chapterOutline(cid).filter(row=>row.pack):[];
  if (!available.length) {showToast('이 단원을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');return;}
  const current=getActivePack(), fromHome=state.activeView==='home';
  const keep=available.find(row=>row.pack.packId===current?.packId);
@@ -9179,7 +9434,7 @@ async function resolveBoardLink(cachedOnly=false) {
   if(!cachedOnly && metas.length && (i<0 || !chapterMatches(chapter,metas))){
    await ensureChapterLoaded(chapter);
    if(!current())return;
-   packs=inChapter();
+   packs=chapterMatches(chapter,getUploadedChaptersMap()[chapter])?inChapter():[];
    ({p,i}=boardReference(packs,target));
   }
   if (p && i>=0) {
@@ -9273,7 +9528,7 @@ async function bootAppAfterUnlock() {
  if(incomingBoardLink)await resolveBoardLink();
  await cloud;
  if(online){
-  if(!incomingBoardLink && state.activeView==='home')restoreLastPosition(false);
+  if(!incomingBoardLink && !homeChapterChosen && state.activeView==='home')restoreLastPosition(false);
   updateAccountButtonUi();
   updateMaskButtonsUi();
   updateTopNavigationUi();
@@ -9520,13 +9775,13 @@ async function srLoadExtra(ch,signal){
  const api=SR_STUDY?getEffectiveApiUrl():StudyBank.endpoint;
  if(!api)return false;
  const url=api+(api.includes('?')?'&':'?')+'action=chapter&chapterId='+encodeURIComponent(ch);
- const epoch = packCacheEpoch;
+ const epoch = packCacheEpoch,sync=driveSyncId;
  const response=await fetch(url,{signal,cache:'no-store'});
  if(!response.ok)return false;
  const data=await response.json();
- if(epoch!==packCacheEpoch||!data?.ok||!Array.isArray(data.packs))return false;
+ if(epoch!==packCacheEpoch||sync!==driveSyncId||!data?.ok||!Array.isArray(data.packs))return false;
  const metas = getUploadedChaptersMap()[ch];
- const packs = metas ? chapterPayload(ch,metas,data.packs) : data.packs;
+ const packs = metas ? (chapterPayload(ch,metas,data.packs)||recoverOutline(ch,metas,data.packs)) : data.packs;
  if (!packs) return false;
  let found=false;
  for(const p of packs){

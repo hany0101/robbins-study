@@ -4470,9 +4470,9 @@ function updateAccountButtonUi() {
  document.getElementById('acctLabel').textContent = `${currentUser.nickname} 님 (@${currentUser.id})`;
  const posEl = document.getElementById('acctLastPos');
  if (progress.lastPosition) {
- const p = state.packs.find(x => x.packId === progress.lastPosition.packId);
- const pName = p ? p.partTitle : progress.lastPosition.packId;
- posEl.textContent = `📖 최근 학습 위치: ${pName} · ${(progress.lastPosition.pageIndex || 0) + 1}페이지`;
+ const dest=readingPosition(progress.lastPosition.packId,progress.lastPosition.pageIndex);
+ const pName=dest.title||progress.lastPosition.partTitle||dest.packId;
+ posEl.textContent = `📖 최근 학습 위치: ${pName} · ${dest.pageIndex + 1}페이지`;
  } else {
  posEl.textContent = '📖 최근 학습 위치: 기록 없음';
  }
@@ -6674,7 +6674,7 @@ function inSectionReview(pack=getActivePack()) {
  return !!(pack && state.recapPackId && state.recapPackId===pack.packId);
 }
 function readingOrder() {
- return state.packsMeta?.length ? state.packsMeta : (state.packs || []).map(buildMetaFromPack);
+ return Object.values(readerLayout().chapters).flat().sort((a,b)=>a.packOrder-b.packOrder);
 }
 function navForLecture(pack,rows,review) {
  const cards=pack.cards||[], count=cards.length, i=state.activePageIndex;
@@ -6721,9 +6721,120 @@ function attrText(value) {
  return escapeHtml(String(value)).replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-function getActivePack() {
- return state.packs.find(p => p.packId === state.activePackId) || state.packs[0] || STARTER_PACK;
+// The feed is split for uploading. Join adjacent numbered continuations for
+// reading, without changing pack IDs, cache revisions, or paragraph ownership.
+function readingSections(metas) {
+ const groups=[];
+ for(const m of metas){
+  const match=String(m.partTitle||'').trim().match(/^(?:(?:Part\s*)?\d+\s*·\s*)?(?:(\d+)(?:-\d+)?\.\s*)?(.+)$/i);
+  const parent=match?.[1]||'', title=match?.[2]||'';
+  const parts=title.split(/\s+&\s+/);
+  const numbered=parts.map(x=>x.match(/^(.+?)\s*\((\d+)\)$/));
+  const prev=groups.at(-1);
+  const first=numbered[0], last=numbered.at(-1);
+  const same=(a,b)=>a.trim().toLowerCase()===b.trim().toLowerCase();
+  // Some boundary files also contain the start/end of a different topic.
+  const continuation=prev?.tail && first && +first[2]===+prev.tail[2]+1 &&
+   (same(prev.tail[1],first[1]) || first[1].toLowerCase().endsWith(': '+prev.tail[1].toLowerCase()));
+  const amyloid=prev && parent==='6' && m.chapterId==='ch06' && /^Amyloidosis:/i.test(title) && /^Amyloidosis:/i.test(prev.title);
+  const adjacent=prev && prev.parent===parent && +prev.members.at(-1).packOrder+1===+m.packOrder;
+  const join=adjacent && (continuation || amyloid || same(prev.title,title));
+  let g=join?prev:{parent,title,members:[],labels:[]};
+  if(!join)groups.push(g);
+  g.members.push(m);
+  g.tail=last;
+  for(let i=join&&continuation?1:0;i<parts.length;i++){
+   let label=numbered[i]?.[1] || parts[i];
+   if(amyloid)label=label.replace(/^Amyloidosis:\s*/i,'');
+   if(i && numbered[i] && numbered[i-1] && (same(label,numbered[i-1][1]) || numbered[i-1][1].endsWith(': '+label)))continue;
+   if(!g.labels.includes(label))g.labels.push(label);
+  }
+ }
+ const parents=new Map(), seen=new Map();
+ for(const g of groups)parents.set(g.parent,(parents.get(g.parent)||0)+1);
+ return groups.map(({parent,members,labels},idx)=>{
+  const first=members[0], out={...first,members};
+  if(groups.length!==metas.length){
+   const sub=(seen.get(parent)||0)+1;
+   seen.set(parent,sub);
+   out.number=parent+(parents.get(parent)>1?'-'+sub:'');
+   const name=members.length>1 ? labels.join(' & ') :
+    String(first.partTitle||'').replace(/^(?:Part\s*)?\d+\s*·\s*(?:\d+(?:-\d+)?\.\s*)?/i,'');
+   out.partTitle=String(idx+1).padStart(2,'0')+' · '+(parent?out.number+'. ':'')+name;
+  }
+  if(members.length>1){
+   for(const k of ['cardCount','qCount','figCount','bqCount'])out[k]=members.reduce((n,m)=>n+(Number(m[k])||0),0);
+   out.cardOutline=members.flatMap(m=>m.cardOutline||[]);
+  }
+  return out;
+ });
 }
+
+let readerLayoutCache;
+function readerLayout(){
+ const prior=readerLayoutCache;
+ if(prior && prior.data===state.packs && prior.meta===state.packsMeta)return prior;
+ const chapters={}, positions=new Map(), views=new Map();
+ const raw=new Map(state.packs.map(p=>[p.packId,p]));
+ for(const [cid,metas] of Object.entries(getUploadedChaptersMap())){
+  chapters[cid]=readingSections(metas);
+  for(const group of chapters[cid]){
+   let offset=0;
+   for(const m of group.members){
+    positions.set(m.packId,{group,offset});
+    offset+=Number(m.cardCount)||0;
+   }
+   if(group.members.length>1){
+    const p=view(group.packId);
+    if(p){group.figCount=Object.keys(p.figures).length;group.bqCount=Object.keys(p.boardQuestions).length;}
+   }
+  }
+ }
+ function view(id){
+  const g=positions.get(id)?.group;
+  if(!g)return raw.get(id);
+  if(views.has(g.packId))return views.get(g.packId);
+  const src=g.members.map(m=>raw.get(m.packId));
+  if(src.some((p,i)=>!p || revisionOf(p)!==String(g.members[i].updated??'') || !validSection(p,g.members[i])))return null;
+  const base=src[0], pack={...base,partTitle:g.partTitle,sources:src,sectionNumber:g.number};
+  if(src.length>1){
+   for(const name of ['cards','questions','summaryCards','ddxSets'])pack[name]=src.flatMap(p=>p[name]||[]);
+   pack.boardQuestions=Object.assign({},...src.map(p=>p.boardQuestions||{}));
+   pack.figures=Object.assign({},...src.map(p=>p.figures||{}));
+  }
+  views.set(g.packId,pack);
+  return pack;
+ }
+ return readerLayoutCache={data:state.packs,meta:state.packsMeta,chapters,positions,view};
+}
+function readingPosition(id,page=0){
+ const pos=readerLayout().positions.get(id);
+ return {packId:pos?.group.packId||id,pageIndex:(Number(page)||0)+(pos?.offset||0),title:pos?.group.partTitle};
+}
+function sourcePosition(pack,page){
+ for(const p of pack.sources||[pack]){
+  if(page < (p.cards||[]).length)return {packId:p.packId,pageIndex:page};
+  page-=(p.cards||[]).length;
+ }
+ return {packId:pack.packId,pageIndex:0};
+}
+function summaryOwner(pack,item){
+ return pack.sources?.find(p=>p.summaryCards?.includes(item)||p.ddxSets?.includes(item))?.packId||pack.packId;
+}
+function getActivePack() {
+ const id=state.activePackId;
+ const view=readerLayout().view(id);
+ const pack=view || state.packs.find(p=>p.packId===id) || state.packs[0] || STARTER_PACK;
+ // A figure may be referenced on both sides of an old section boundary.
+ if((pack.sources?.length||0)<2)return pack;
+ const owner=pack.sources.find(p=>p.cards.includes(pack.cards[state.activePageIndex]));
+ return {...pack,figures:{...pack.figures,...owner?.figures}};
+}
+function figureOwner(pack,id){
+ const source=pack.sources?.find(p=>p.cards.includes(pack.cards[state.activePageIndex]) && p.figures?.[id]);
+ return source?.packId || pack.sources?.find(p=>p.figures?.[id])?.packId || pack.packId;
+}
+
 
 function getUploadedChaptersMap() {
  const map = {};
@@ -6789,8 +6900,9 @@ function mergePacks(newPacks, silentPreservePos = false, replaceAll = false, rep
   // Try resolving by lastPosition cardId first if pack was split
   const resolved = findPositionFromProgress();
   if (resolved) {
-   state.activePackId = resolved.packId;
-   state.activePageIndex = resolved.pageIndex;
+   const dest=readingPosition(resolved.packId,resolved.pageIndex);
+   state.activePackId = dest.packId;
+   state.activePageIndex = dest.pageIndex;
   } else {
    state.activePackId = state.packs[0].packId;
    state.activePageIndex = 0;
@@ -6853,7 +6965,7 @@ function findPositionFromProgress() {
   for (const p of state.packs) {
    if (!p || p.packId === 'starter_guide' || !Array.isArray(p.cards)) continue;
    const cIdx = p.cards.findIndex(c => c.cardId === lp.cardId &&
-    (!lp.cardTitle || c.title===lp.cardTitle || p.packId===lp.packId));
+    (!lp.cardTitle || c.title===lp.cardTitle));
    if (cIdx >= 0) return { packId: p.packId, pageIndex: cIdx, pack: p, card: p.cards[cIdx] };
   }
  }
@@ -6893,12 +7005,11 @@ function recordLastPosition() {
  if (!pack || pack.packId === 'starter_guide') return;
  const card = (pack.cards || [])[state.activePageIndex];
  progress.lastPosition = {
-  packId: pack.packId,
+  ...sourcePosition(pack,state.activePageIndex),
   chapterId: pack.chapterId || 'ch01',
   cardId: card ? card.cardId : null,
   cardTitle: card ? card.title : '',
   partTitle: pack.partTitle || '',
-  pageIndex: state.activePageIndex,
   ...(inSectionReview(pack)?{recap:true}:{}),
   updatedAt: Date.now()
  };
@@ -7079,7 +7190,7 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
  for(let attempt=0;attempt<2 && current();attempt++){
   const metas=group();
   if(!metas.length){readerLoad.finish(token,false);return false;}
-  if(chapterMatches(cid,metas,state.packs,requested)){readerLoad.finish(token,true,metas.length);return true;}
+  if(chapterMatches(cid,metas,state.packs,requested)){readerLoad.finish(token,true,readerLayout().chapters[cid].length);return true;}
   const version=chapterVersion(metas);
   const key=JSON.stringify([account,epoch,url,cid,version]);
   let job=chapterRequests.get(key);
@@ -7088,7 +7199,7 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
    job=loadChapterSections(cid,metas,url,valid).finally(()=>chapterRequests.delete(key));
    chapterRequests.set(key,job);
   }
-  readerLoad.paint(token,'loading',title+' · '+metas.length+'개 절 불러오는 중');
+  readerLoad.paint(token,'loading',title+' · '+readerLayout().chapters[cid].length+'개 절 불러오는 중');
   const result=await job;
   if(!current())return false;
   // An update to a different chapter must not invalidate this response.
@@ -7103,7 +7214,7 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
    continue;
   }
   const complete=chapterMatches(cid,group());
-  readerLoad.finish(token,complete,group().length);
+  readerLoad.finish(token,complete,readerLayout().chapters[cid]?.length);
   return complete && (!requested || group().some(m=>m.packId===requested));
  }
  if(current())readerLoad.finish(token,false);
@@ -7122,9 +7233,11 @@ async function loadChapterSections(cid,metas,url,valid) {
    const card=visible.cards?.[state.activePageIndex];
    const moved=card?.cardId && fresh.find(p=>p.cards.some(c=>c.cardId===card.cardId && c.title===card.title));
    const target=moved || fresh.find(p=>p.packId===activeId) || fresh[0];
-   state.activePackId=target.packId;
-   state.activePageIndex=moved?target.cards.findIndex(c=>c.cardId===card.cardId):
-    target.packId===activeId?Math.min(state.activePageIndex,Math.max(0,target.cards.length-1)):0;
+   const loc=sourcePosition(visible,state.activePageIndex);
+   const dest=readingPosition(target.packId,moved?target.cards.findIndex(c=>c.cardId===card.cardId):
+    target.packId===loc.packId?Math.min(loc.pageIndex,Math.max(0,target.cards.length-1)):0);
+   state.activePackId=dest.packId;
+   state.activePageIndex=dest.pageIndex;
   }
   await mergePacks(fresh,true,false,cid);
   return 'loaded';
@@ -7181,7 +7294,11 @@ async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome
  state.recapPackId=null;
  exitAllEditModes();
  const found = state.packs.find(p => p.packId === packId);
- if (found) state.activePackId = packId;
+ if (found) {
+  const dest=readingPosition(packId,pageIdx);
+  state.activePackId=dest.packId;
+  pageIdx=dest.pageIndex;
+ }
  const pack = getActivePack();
  if (pack && pack.chapterId && pack.chapterId !== 'guide') {
   state.homeSelectedChId = String(pack.chapterId).toLowerCase();
@@ -7242,7 +7359,7 @@ async function stepPage(delta) {
  if (!await requireSection(target.packId,chapterOf(target))) return;
  if (state.activePackId!==pack.packId || state.activePageIndex!==page ||
      state.activeView!=='study' || state.activeStudyTab!=='lecture' || inSectionReview(pack)!==review) return;
- const other=state.packs.find(p=>p.packId===target.packId);
+ const other=readerLayout().view(target.packId);
  if (!other) { showToast('절을 불러올 수 없습니다. 연결을 확인해 주세요.'); return; }
  const toReview=prev && !!reviewRows(other).length;
  const index=prev?Math.max(0,(other.cards||[]).length-1):0;
@@ -7380,7 +7497,7 @@ function renderHomeView() {
  const wrap = document.getElementById('homeWrap');
  if (!wrap) return;
 
- const chMap = getUploadedChaptersMap();
+ const chMap = readerLayout().chapters;
  const uploadedChIds = Object.keys(chMap).sort();
  const totalSections = Object.values(chMap).reduce((s, arr) => s + arr.length, 0);
  const totalCards = Object.values(chMap).reduce((s, arr) => s + arr.reduce((a, m) => a + (m.cardCount || 0), 0), 0);
@@ -7393,7 +7510,8 @@ function renderHomeView() {
  }
 
  // Resume banner info
- const res = findPositionFromProgress();
+ const saved = findPositionFromProgress();
+ const res = saved && {...saved,...readingPosition(saved.packId,saved.pageIndex),pack:readerLayout().view(saved.packId)||saved.pack};
  const lp = progress.lastPosition;
  let resumeMainTxt = '첫 단원(Ch 01)부터 학습을 시작해 보세요!';
  let resumeSubTxt = uploadedChIds.length
@@ -7411,9 +7529,10 @@ function renderHomeView() {
   else resumeSubTxt = `#${String(res.pageIndex + 1).padStart(2, '0')} ${res.card ? res.card.title : ''}${timeTxt}`;
   resumeBtnLbl = '📖 이어서 학습하기 ▸';
  } else if (lp && lp.partTitle) {
-  const sp = parseCleanSectionParts(lp.partTitle, 1);
+  const dest=readingPosition(lp.packId,lp.pageIndex);
+  const sp = parseCleanSectionParts(dest.title||lp.partTitle, 1);
   resumeMainTxt = `${String(lp.chapterId || 'Ch 01').toUpperCase()} › ${sp.numStr}. ${sp.cleanTitle}`;
-  resumeSubTxt = lp.cardTitle ? `${lp.cardTitle} (${formatRelativeTimeKo(lp.updatedAt)})` : `${(lp.pageIndex || 0) + 1}페이지`;
+  resumeSubTxt = lp.cardTitle ? `${lp.cardTitle} (${formatRelativeTimeKo(lp.updatedAt)})` : `${dest.pageIndex + 1}페이지`;
   resumeBtnLbl = '📖 이어서 학습하기 ▸';
  }
 
@@ -7640,7 +7759,7 @@ function renderTocDrawer() {
  const badge = document.getElementById('tocCountBadge');
  if (!chCol || !secCol) return;
 
- const chMap = getUploadedChaptersMap();
+ const chMap = readerLayout().chapters;
  const uploadedChIds = Object.keys(chMap).sort();
  const totalSecs = Object.values(chMap).reduce((s, a) => s + a.length, 0);
  if (badge) badge.textContent = `${uploadedChIds.length}개 챕터 · ${totalSecs}개 절`;
@@ -7682,7 +7801,7 @@ function renderTocDrawer() {
    const chShort = cat ? `Ch ${String(cat.num).padStart(2, '0')}` : cid.toUpperCase();
    (chMap[cid] || []).forEach((m, idx) => {
     const sp = parseCleanSectionParts(m.partTitle, idx + 1);
-    const fullPack = state.packs.find(p => p.packId === m.packId && revisionOf(p)===String(m.updated??''));
+    const fullPack = readerLayout().view(m.packId);
     const outline = fullPack && Array.isArray(fullPack.cards)
      ? fullPack.cards.map(c => ({ cardId: c.cardId, title: c.title, section: c.section }))
      : (m.cardOutline || []);
@@ -7733,7 +7852,7 @@ function renderTocDrawer() {
   const sp = parseCleanSectionParts(m.partTitle, idx + 1);
   const isActPack = (state.activeView === 'study' && curPack && curPack.packId === m.packId);
   const isExpanded = !!state.tocExpandedPackIds[m.packId];
-  const fullPack = state.packs.find(p => p.packId === m.packId && revisionOf(p)===String(m.updated??''));
+  const fullPack = readerLayout().view(m.packId);
   const outline = fullPack && Array.isArray(fullPack.cards)
    ? fullPack.cards.map(c => ({ cardId: c.cardId, title: c.title, section: c.section }))
    : (m.cardOutline || []);
@@ -8247,7 +8366,7 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    if(catalogOnly)return true;
    const cached=chapterMatches(targetCh,groups[targetCh]);
    const ok=cached || await ensureChapterLoaded(targetCh);
-   if(cached)readerLoad.finish(token,true,preferredChapter?groups[targetCh].length:meta.length);
+   if(cached)readerLoad.finish(token,true,preferredChapter?readerLayout().chapters[targetCh]?.length:readingOrder().length);
    if(!current())return false;
    const refreshRemaining=async()=>{
     for(const cid of reload){
@@ -8282,7 +8401,7 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    srExtraPacks.clear();
    await mergePacks(data.packs, silent, true);
    if (!current()) return false;
-   readerLoad.finish(token,true,data.packs.length);
+   readerLoad.finish(token,true,readingOrder().length);
    return true;
   }
  } catch (_) { /* keep the previous catalog on connection errors */ }
@@ -8338,7 +8457,7 @@ function usableBoardTable(t) {
 function configureTableOriginal(pack,cur,table) {
  const btn=document.getElementById('btnTableOriginal');
  if (!btn) return;
- const key=table?JSON.stringify([userEpoch,pack.packId,state.activeFigId,cur.id,cur.file]):null;
+ const key=table?JSON.stringify([userEpoch,figureOwner(pack,state.activeFigId),state.activeFigId,cur.id,cur.file]):null;
  if ((tableOriginalView?.key??null)!==key) {
   const img=document.getElementById('activeFigImg');
   img.onerror=null;
@@ -8457,8 +8576,8 @@ function renderLeftBoard() {
 
  if (textTable) {
  tblBox.style.display = 'block';
- const ths = cur.htmlTable.headers.map((h, ci) => `<th data-ann-block="tbl:${pack.packId}:${state.activeFigId}:head:${ci}">${escapeHtml(String(h??''))}</th>`).join('');
- const trs = cur.htmlTable.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td data-ann-block="tbl:${pack.packId}:${state.activeFigId}:${ri}:${ci}">${formatBodyHtml(String(c??''))}</td>`).join('')}</tr>`).join('');
+ const ths = cur.htmlTable.headers.map((h, ci) => `<th data-ann-block="tbl:${figureOwner(pack,state.activeFigId)}:${state.activeFigId}:head:${ci}">${escapeHtml(String(h??''))}</th>`).join('');
+ const trs = cur.htmlTable.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td data-ann-block="tbl:${figureOwner(pack,state.activeFigId)}:${state.activeFigId}:${ri}:${ci}">${formatBodyHtml(String(c??''))}</td>`).join('')}</tr>`).join('');
  tblBox.innerHTML = `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
  tblBox.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
  } else {
@@ -8571,7 +8690,7 @@ function renderLectureTab() {
  resetAnnotationSelectionIn(stage);
  stage.innerHTML = `
  <article class="page-card">
- ${c.section ? `<div class="page-sec-tag">${escapeHtml(c.section)}</div>` : ''}
+ ${c.section ? `<div class="page-sec-tag">${escapeHtml(pack.sectionNumber?c.section.replace(/^\d+(?:-\d+)?\./,pack.sectionNumber+'.'):c.section)}</div>` : ''}
  <h2 class="page-title"><span style="color:var(--muted);font-size:15px;margin-right:6px;">#${String(idx + 1).padStart(2, '0')}</span>${escapeHtml(c.title)}</h2>
  <div class="ref-links">
  ${fBtns}
@@ -8810,8 +8929,8 @@ function renderSummaryTab() {
  if (state.ddxSelected.length >= 2) {
  const picked = scards.filter(s => state.ddxSelected.includes(s.id));
  // The column position changes when users add or remove comparison entities.
- const cmpPrefix = 'cmp:' + encodeURIComponent(pack.packId) + ':';
  function cmpCell(tag, item, field, content) {
+  const cmpPrefix = 'cmp:' + encodeURIComponent(summaryOwner(pack,item||picked[0])) + ':';
   const entity = item ? 'entity:' + encodeURIComponent(item.id ?? item.entity) : 'label';
   return `<${tag} data-ann-block="${cmpPrefix}${entity}:${field}">${content}</${tag}>`;
  }
@@ -8843,17 +8962,17 @@ function coreSummaryContent(pack) {
  const scards=pack.summaryCards||[],ddxSets=pack.ddxSets||[];
  const preDdxHtml = ddxSets.map((d, di) => `<div class="pcard" style="margin-bottom:16px;">
  <h4>${escapeHtml(d.title)}</h4>
- <div class="ddx-table-wrap"><table class="ddx-table"><thead><tr>${d.headers.map((h,ci)=>`<th data-ann-block="ddx:${pack.packId}:${d.id||di}:head:${ci}">${escapeHtml(h)}</th>`).join('')}</tr></thead>
- <tbody>${d.rows.map((r, ri)=>`<tr>${r.map((c, ci)=>`<td data-ann-block="ddx:${pack.packId}:${d.id||di}:${ri}:${ci}">${formatBodyHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
+ <div class="ddx-table-wrap"><table class="ddx-table"><thead><tr>${d.headers.map((h,ci)=>`<th data-ann-block="ddx:${summaryOwner(pack,d)}:${d.id||di}:head:${ci}">${escapeHtml(h)}</th>`).join('')}</tr></thead>
+ <tbody>${d.rows.map((r, ri)=>`<tr>${r.map((c, ci)=>`<td data-ann-block="ddx:${summaryOwner(pack,d)}:${d.id||di}:${ri}:${ci}">${formatBodyHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`).join('');
 
  const cardsHtml = scards.map(s => {
  const rows = [];
  if (Array.isArray(s.points) && s.points.length) {
- s.points.forEach((pt, idx) => rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:pt${idx}">• ${formatBodyHtml(pt)}</div>`));
+ s.points.forEach((pt, idx) => rows.push(`<div class="meta-row" data-ann-block="sc:${summaryOwner(pack,s)}:${s.id}:pt${idx}">• ${formatBodyHtml(pt)}</div>`));
  } else {
- if (s.clinical) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c1">• ${formatBodyHtml(s.clinical)}</div>`);
- if (s.morphology) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c2">• ${formatBodyHtml(s.morphology)}</div>`);
- if (s.ihcMolecular) rows.push(`<div class="meta-row" data-ann-block="sc:${pack.packId}:${s.id}:c3">• ${formatBodyHtml(s.ihcMolecular)}</div>`);
+ if (s.clinical) rows.push(`<div class="meta-row" data-ann-block="sc:${summaryOwner(pack,s)}:${s.id}:c1">• ${formatBodyHtml(s.clinical)}</div>`);
+ if (s.morphology) rows.push(`<div class="meta-row" data-ann-block="sc:${summaryOwner(pack,s)}:${s.id}:c2">• ${formatBodyHtml(s.morphology)}</div>`);
+ if (s.ihcMolecular) rows.push(`<div class="meta-row" data-ann-block="sc:${summaryOwner(pack,s)}:${s.id}:c3">• ${formatBodyHtml(s.ihcMolecular)}</div>`);
  }
  return `<div class="pcard">
  ${s.category ? `<div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px;">${escapeHtml(s.category)}</div>` : ''}
@@ -8871,17 +8990,15 @@ function chapterOf(pack) {
  return String(pack?.chapterId || String(pack?.packId || '').split('_')[0] || 'ch01').toLowerCase();
 }
 function chapterOutline(cid) {
- const meta = getUploadedChaptersMap()[cid] || [];
+ const meta = readerLayout().chapters[cid] || [];
  const byId = new Map();
  for (const m of meta) if (m.packId && m.packId!=='starter_guide') byId.set(m.packId,m);
- const cached = new Map();
  for (const p of (state.packs||[])) {
   if (!p || p.packId==='starter_guide' || chapterOf(p)!==cid) continue;
-  cached.set(p.packId,p);
   if (!meta.length) byId.set(p.packId,buildMetaFromPack(p));
  }
  return [...byId.values()].sort((a,b)=>(Number(a.packOrder)||0)-(Number(b.packOrder)||0)).map((m,index)=>{
-  const stored=cached.get(m.packId);
+  const stored=readerLayout().view(m.packId);
   const pack=stored && revisionOf(stored)===String(m.updated??'') ? stored : null;
   const part=parseCleanSectionParts(pack?.partTitle || m.partTitle,index+1);
   return {pack,meta:m,index,num:part.numStr,title:part.cleanTitle||'제목 없음'};
@@ -8916,14 +9033,15 @@ async function openChapterSummary(id) {
  if (!available.length) {showToast('이 단원을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');return;}
  const current=getActivePack(), fromHome=state.activeView==='home';
  const keep=available.find(row=>row.pack.packId===current?.packId);
- const last=available.find(row=>row.pack.packId===progress.lastPosition?.packId);
+ const dest=readingPosition(progress.lastPosition?.packId,progress.lastPosition?.pageIndex);
+ const last=available.find(row=>row.pack.packId===dest.packId);
  const target=(keep||last||available[0]).pack;
  closeTocDrawer();
  state.activeView='study';
  state.activeStudyTab='summary';
  if (!keep) {
   state.activePackId=target.packId;
-  state.activePageIndex=Math.max(0,Math.min((target.cards||[]).length-1, target===last?.pack?Number(progress.lastPosition.pageIndex)||0:0));
+  state.activePageIndex=Math.max(0,Math.min((target.cards||[]).length-1, target===last?.pack?dest.pageIndex:0));
   state.recapPackId=null;
   state.ddxSelected=[];
   state.cardTransOpen=false;
@@ -9400,6 +9518,7 @@ function boardReference(chapterPacks,target) {
  return {p:outline,i:-1};
 }
 function showBoardOutline(chapter,packId,missing) {
+ packId=readingPosition(packId).packId;
  if (missing) state.tocShowAllChapters=true;
  openTocDrawer();
  state.tocSelectedChId=chapter;
@@ -9407,7 +9526,7 @@ function showBoardOutline(chapter,packId,missing) {
  renderTocDrawer();
  const drawer=document.getElementById('tocDrawerModal');
  const sections=document.getElementById('tocSecCol');
- const requestedIndex=(getUploadedChaptersMap()[chapter]||[]).findIndex(m=>m.packId===packId);
+ const requestedIndex=(readerLayout().chapters[chapter]||[]).findIndex(m=>m.packId===packId);
  requestAnimationFrame(()=>{
   if (!drawer?.classList.contains('open') || state.tocSelectedChId!==chapter || state.tocSearchQuery) return;
   if (sections) sections.scrollTop=0;

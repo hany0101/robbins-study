@@ -7232,9 +7232,12 @@ async function loadChapterSections(cid,metas,url,valid) {
   if(state.activeView==='study' && chapterOf(visible)===cid){
    const card=visible.cards?.[state.activePageIndex];
    const moved=card?.cardId && fresh.find(p=>p.cards.some(c=>c.cardId===card.cardId && c.title===card.title));
+   const link=incomingBoardLink?.target;
+   const ref=link?.chapter===cid ? boardReference(fresh,link) : null;
    const target=moved || fresh.find(p=>p.packId===activeId) || fresh[0];
    const loc=sourcePosition(visible,state.activePageIndex);
-   const dest=readingPosition(target.packId,moved?target.cards.findIndex(c=>c.cardId===card.cardId):
+   const dest=ref?.i>=0 ? readingPosition(ref.p.packId,ref.i) :
+    readingPosition(target.packId,moved?target.cards.findIndex(c=>c.cardId===card.cardId && c.title===card.title):
     target.packId===loc.packId?Math.min(loc.pageIndex,Math.max(0,target.cards.length-1)):0);
    state.activePackId=dest.packId;
    state.activePageIndex=dest.pageIndex;
@@ -8689,7 +8692,7 @@ function renderLectureTab() {
  const stage = document.getElementById('pageStage');
  resetAnnotationSelectionIn(stage);
  stage.innerHTML = `
- <article class="page-card">
+ <article class="page-card" data-card-id="${attrText(c.cardId||'')}">
  ${c.section ? `<div class="page-sec-tag">${escapeHtml(pack.sectionNumber?c.section.replace(/^\d+(?:-\d+)?\./,pack.sectionNumber+'.'):c.section)}</div>` : ''}
  <h2 class="page-title"><span style="color:var(--muted);font-size:15px;margin-right:6px;">#${String(idx + 1).padStart(2, '0')}</span>${escapeHtml(c.title)}</h2>
  <div class="ref-links">
@@ -9407,7 +9410,7 @@ function registerStudyAddress() {
 function decodeBoardLink(hash) {
  if (!hash.startsWith('#cbt-link?') || hash.length>1024) return null;
  const params=new URLSearchParams(hash.slice(10));
- const keys=['chapter','pack','card','page','qid'];
+ const keys=['chapter','pack','card','page','qid','sig'];
  for (const key of params.keys()) if (!keys.includes(key) || params.getAll(key).length>1) return null;
  const pack=params.get('pack')||'', card=params.get('card')||'', qid=params.get('qid')||'';
  const chapter=String(params.get('chapter') || pack.match(/^ch\d{2}(?=_)/i)?.[0] || '').toLowerCase();
@@ -9417,7 +9420,9 @@ function decodeBoardLink(hash) {
  if ((pack && !safeId.test(pack)) || (card && !safeId.test(card))) return null;
  if (qid && !/^(?:Q\d{1,16}|PX:[a-z0-9][a-z0-9_.:-]{0,159})$/i.test(qid)) return null;
  if (page!==null && page!=='' && (!pack || !/^\d{1,5}$/.test(page))) return null;
- return {pack,card,qid:qid.toUpperCase(),chapter,page:page===null || page===''?null:Number(page)};
+ const sig=params.get('sig');
+ if (sig!==null && (!card || !/^\d{1,10}$/.test(sig) || Number(sig)>4294967295))return null;
+ return {pack,card,sig:sig===null?null:Number(sig),qid:qid.toUpperCase(),chapter,page:page===null || page===''?null:Number(page)};
 }
 const boardStatus=document.getElementById('boardLinkStatus');
 let followedBoardHash='';
@@ -9457,6 +9462,26 @@ document.getElementById('boardCancel').addEventListener('click',cancelBoardLink)
 document.getElementById('boardRetry').addEventListener('click',()=>{
  if(incomingBoardLink && incomingBoardLink.hash===window.location.hash)window.location.reload();
 });
+// Same UTF-8 title fingerprint as the CBT index. Numbered card IDs may
+// be reused when a chapter is regenerated, even within the same pack.
+function boardTitleKey(title){
+ let h=2166136261;
+ for(const byte of new TextEncoder().encode(String(title||'').trim()))h=Math.imul(h^byte,16777619);
+ return h>>>0;
+}
+// Old CBT tabs can send pre-update pack and card numbers. Consult the
+// same site's current destinations, retaining an explicit alternative.
+async function upgradeBoardLink(target){
+ const address=new URL('lecture-links.js?reader=2',CBT_SITE_URL);
+ if(!target.qid || target.sig!=null || location.origin!==address.origin)return target;
+ let timer;
+ try {
+  const mod=await Promise.race([import(address.href),new Promise(done=>{timer=setTimeout(done,2200);})]);
+  const match=mod?.lookupLectureLink?.(target.qid,target.pack,target.card);
+  return match ? {...target,...match} : target;
+ } catch(_){return target;}
+ finally{clearTimeout(timer);}
+}
 function queueBoardLink(){
  const hash=window.location.hash;
  if(incomingBoardLink?.hash===hash)return;
@@ -9465,6 +9490,7 @@ function queueBoardLink(){
  if(!hash.startsWith('#cbt-link?'))return;
  const request=incomingBoardLink={hash,target:decodeBoardLink(hash),epoch:userEpoch};
  if(request.target){
+  request.lookup=upgradeBoardLink(request.target);
   boardNotice(request);
   request.timer=setTimeout(()=>boardNotice(request,'연결이 지연되고 있습니다. 조금 더 기다리거나 다시 시도해 주세요.'),35000);
  }
@@ -9479,11 +9505,21 @@ function boardReference(chapterPacks,target) {
  const preferred=chapterPacks.find(p=>p.packId===target.pack);
  const ordered=preferred ? [preferred,...chapterPacks.filter(p=>p!==preferred)] : chapterPacks;
  const valid=(p,i)=>p && Array.isArray(p.cards) && i>=0 && i<p.cards.length;
- // Stable paragraph IDs remain useful after a section has been split or renamed.
+ // Never accept a recycled number in another pack. A unique title can
+ // follow a moved paragraph. Otherwise use this question's own references.
  if (target.card) {
-  for (const p of ordered) {
-   const i=(p.cards||[]).findIndex(c=>c.cardId===target.card);
+  const candidates=target.pack ? (preferred?[preferred]:[]) : ordered;
+  for (const p of candidates) {
+   const i=(p.cards||[]).findIndex(c=>c.cardId===target.card &&
+    (target.sig==null || boardTitleKey(c.title)===target.sig));
    if (valid(p,i)) return {p,i};
+  }
+  if (target.sig!=null){
+   const matches=[];
+   for(const p of ordered)(p.cards||[]).forEach((c,i)=>{
+    if(boardTitleKey(c.title)===target.sig)matches.push({p,i});
+   });
+   if(matches.length===1)return matches[0];
   }
  }
  if (!target.card && target.page!==null && valid(preferred,target.page)) return {p:preferred,i:target.page};
@@ -9540,6 +9576,12 @@ async function resolveBoardLink(cachedOnly=false) {
  const current=()=>incomingBoardLink===request && request.epoch===userEpoch &&
   window.location?.hash===request.hash && document.getElementById('appShell')?.classList.contains('unlocked');
  if (!current()) return;
+ if(request.lookup){
+  const resolved=await request.lookup;
+  if(!current())return;
+  request.target=resolved;
+  request.lookup=null;
+ }
  const target=request.target;
  if (!target) {finishBoardLink(request);showToast('학습 자료 링크의 형식이 올바르지 않습니다.');return;}
  const {chapter,pack}=target;
@@ -9548,8 +9590,11 @@ async function resolveBoardLink(cachedOnly=false) {
   const inChapter=()=>state.packs.filter(p=>p.packId!=='starter_guide' && chapterOf(p)===chapter);
   let packs=inChapter();
   let {p,i}=boardReference(packs,target);
-  // A specific cached paragraph is usable before the Drive manifest or cloud progress arrives.
-  if(cachedOnly && (!chapterMatches(chapter,metas) || i<0 || (target.card && p.cards[i].cardId!==target.card)))return;
+  // Only preview an exact, verified hit. Keep the request alive until the
+  // catalog and the selected chapter are current, even if a preview opened.
+  if(cachedOnly && (!chapterMatches(chapter,metas) || i<0 || target.sig==null ||
+    p.packId!==target.pack || p.cards[i].cardId!==target.card ||
+    boardTitleKey(p.cards[i].title)!==target.sig))return;
   if(!cachedOnly && metas.length && (i<0 || !chapterMatches(chapter,metas))){
    await ensureChapterLoaded(chapter);
    if(!current())return;
@@ -9557,6 +9602,12 @@ async function resolveBoardLink(cachedOnly=false) {
    ({p,i}=boardReference(packs,target));
   }
   if (p && i>=0) {
+   const card=p.cards[i];
+   if(request.preview && state.activeView==='study' && state.activeStudyTab==='lecture' &&
+      getActivePack().cards[state.activePageIndex]===card && document.querySelector('#pageStage .page-card')?.dataset.cardId===card.cardId){
+    finishBoardLink(request,true);
+    return;
+   }
    closeTocDrawer();
    clearBrowserSelection();
    state.activeView='study';
@@ -9564,9 +9615,21 @@ async function resolveBoardLink(cachedOnly=false) {
    state.cardTransOpen=false;
    state.mobileTopMenuOpen=false;
    showSourceTextOnPhone();
-   selectPack(p.packId,i,false,false);
+   await selectPack(p.packId,i,false,false);
+   if(!current())return;
+   if(getActivePack().cards[state.activePageIndex]!==card ||
+      document.querySelector('#pageStage .page-card')?.dataset.cardId!==card.cardId){
+    if(!cachedOnly)boardFailure(request);
+    return;
+   }
    syncMobileUiState();
    requestAnimationFrame(()=>resizeInkCanvas());
+   if(cachedOnly){
+    request.preview=true;
+    clearTimeout(request.timer);
+    if(boardStatus.open)boardStatus.close();
+    return;
+   }
    finishBoardLink(request,true);
    showToast('기출 CBT에서 연결한 문단입니다.');
   } else {

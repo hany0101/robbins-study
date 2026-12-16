@@ -870,6 +870,11 @@ body.erase-cursor .u-ann { cursor: pointer; outline: 1px dashed #ef4444; }
 .q-exp>b:first-child { display:inline-block; color:var(--navy); margin-bottom:6px; font-weight:750; }
 .q-exp>div[style*="#eff6ff"] { color:var(--navy)!important; background:var(--blue-bg)!important; border-color:var(--tint)!important; }
 .q-exp summary { color:var(--secondary)!important; }
+.q-exp .q-note { margin-top:14px; border-top:1px solid var(--border); }
+.q-exp .q-note summary { padding:10px 0 5px; color:var(--blue)!important; font-weight:680; cursor:pointer; }
+.q-exp .q-note>div { font-size:.94em; line-height:1.75; }
+.q-exp .q-note,.sr-qex .q-note { overflow-wrap:anywhere; }
+.q-exp .q-note.important summary,.sr-body .sr-qex .q-note.important summary { color:var(--amber)!important; }
 .bq-concepts,.bq-raw { margin-top:12px; border-radius:10px; padding:13px 15px; font-size:14px; background:var(--card); border:1px solid var(--border); line-height:1.75; overflow-x:auto; }
 .bq-raw { font-size:13px; color:var(--secondary); }
 .bq-img-wrap { margin:14px 0; padding:10px; border:1px solid var(--border); background:var(--surface); border-radius:12px; text-align:center; }
@@ -11031,6 +11036,62 @@ function getQuestionSourceType(q) {
  return 'expected';
 }
 
+// Keys, number shortcuts and all visible choices use the same 1-based positions.
+function quizNumbers(keys) {
+ return keys.map(n=>n+'번').join(', ');
+}
+function quizAnswer(q,keys) {
+ const key=quizNumbers(keys), reviewed=q.reviewedAnswer;
+ if(Number.isInteger(reviewed) && reviewed>0 && reviewed<=q.options.length && !keys.includes(reviewed))
+  return '원서 정답 '+key+' · 해설상 정답 '+reviewed+'번';
+ return '정답 '+key;
+}
+function numericChoiceRefs(q,value) {
+ const text=String(value||'');
+ if(getQuestionSourceType(q)!=='review')return text;
+ // Never renumber figure panels, organism names, genotypes or vitamin names.
+ const position=letter=>q.options.findIndex(o=>o.letter===letter)+1;
+ const ref=(raw,letter)=>position(letter)?position(letter)+'번':raw;
+ let s=text.replace(/선지 ([A-H])(?![A-Za-z0-9])(?!(?:와 [A-H]의 알파벳))/g,
+  (raw,l)=>position(l)?ref(raw,l)+' 선지':raw);
+ if(/^RC4_CH01_/.test(q.qid)){
+  s=s.replace(/^(• \*\*[^\n]+?:\*\*)/gm,head=>head.replace(/\(([A-H])\)/g,(raw,l)=>position(l)?'('+ref(raw,l)+')':raw))
+     .replace(/(정답 \*\*)([A-H])\. /g,(raw,lead,l)=>position(l)?lead+ref(raw,l)+' ':raw);
+ }
+ switch(q.qid){
+  case 'RC4_CH05_Q01':return s.replace(' (D)을 정답',' (4번)을 정답');
+  case 'RC4_CH06_Q28':return s.replace('SS-B [D]가','SS-B(4번)가');
+  case 'RC4_CH06_Q44':return s.replace('선지 E와 D의 알파벳 순서가 뒤바뀌어 있으나 원문 기호 그대로 정렬 수록함','4번과 5번 선지의 인쇄 순서가 뒤바뀌어 있어 기호 순으로 정렬함');
+  case 'RC4_CH07_Q45':return s.replace(/원문 선지에서 알파벳 'C'가 인쇄 누락되어 [^.]+보존하였다\./,'원서에는 세 번째 선지 기호가 누락되어 있어 화면에서는 여섯 선지에 순서대로 번호를 매겼다.');
+  case 'RC4_CH12_Q18':return s.replace('혈전 형성[A]','혈전 형성[1번]');
+  case 'RC4_CH12_Q54':return s.replace('폐쇄(A)','폐쇄(1번)').replace('역류(C, D, E)','역류(3번, 4번, 5번)').replace('충만 장애(B)','충만 장애(2번)');
+ }
+ return s;
+}
+function quizExplanation(q,recall=false) {
+ const render=recall?srQRich:formatBodyHtml;
+ const lines=value=>render(value).replace(/\r?\n/g,'<br>');
+ // Older packs have the edition note on a separate line inside the explanation.
+ const parts=numericChoiceRefs(q,q.explanation).split(/(?:^|\r?\n)[ \t]*(?:💡[ \t]*)?\[(?:Robbins 11e 보충|현행 기준 참고)\][ \t]*/);
+ let body=parts.shift().trim();
+ const edition=body.match(/\n\s*\*\(※ 판본 연계 안내:[ \t]*([^\n]+)\)\*$/);
+ if(edition) {
+  body=body.slice(0,edition.index).trimEnd();
+  parts.push(edition[1]);
+ }
+ const notes=[...new Set([...parts,q.currentNoteKo,q.current_note_ko].map(x=>String(x||'').trim()).filter(Boolean))];
+ const main=recall && body?'<p>'+srQRich(body)+'</p>':lines(body);
+ if(!notes.length)return main;
+ const option=q.noteOption && q.options?.[q.noteOption-1];
+ const important=!!q.reviewedAnswer || /아래 (?:현행 기준|메모)/.test(body) ||
+  notes.some(t=>/오식|오류 (?:주의|교정)|인쇄 오기|정답표|정답 알파벳|잘못 (?:치환|기술)|편집 불일치/.test(t));
+ const title=option ? q.noteOption+'번 선지 보충 · '+option.t :
+  q.reviewedAnswer ? '원서 정답과 해설의 차이' : edition ? '판본 연계 안내' :
+  important ? '원문 정정 및 보충' : '현행 기준 참고';
+ return main+`<details class="q-note${important?' important':''}"${important?' open':''}>
+  <summary>${escapeHtml(title)}</summary><div>${notes.map(lines).join('<br><br>')}</div></details>`;
+}
+
 function normalizeQuestionImages(q) {
  const qImgs = [];
  if (Array.isArray(q.qImgs)) {
@@ -11103,9 +11164,8 @@ function renderCbtTab() {
  if (q.answer === num) cls += ' correct';
  else if (picked === num) cls += ' wrong';
  }
- const optLetter = o.letter ? ` (${escapeHtml(o.letter)})` : '';
  return `<div class="${cls}" onclick="event.stopPropagation();setActiveCbtCard('${escapeHtml(q.qid)}');pickCbtOption('${escapeHtml(q.qid)}', ${num}, ${q.answer})">
- <span style="font-weight:800;min-width:22px;">${num}${optLetter}.</span>
+ <span>${num}.</span>
  <div style="flex:1;">${escapeHtml(o.t)} ${revealed && o.src ? `<span class="src-badge">${escapeHtml(o.src)}</span>` : ''}</div></div>`;
  }).join('');
 
@@ -11113,9 +11173,6 @@ function renderCbtTab() {
  const expImgsHtml = revealed ? expImgs.map(im =>
  `<div class="bq-img-wrap" onclick="event.stopPropagation();this.classList.toggle('zoomed')" title="클릭하여 확대/축소"><img data-cbt-img="${escapeHtml(im.id)}" alt="${escapeHtml(im.label || '해설 도판')}"><div style="font-size:11.5px;color:var(--muted);margin-top:4px;">${escapeHtml(im.label || '해설 도판')} (클릭: 확대/축소)</div></div>`
  ).join('') : '';
-
- const ansOpt = (q.options || [])[q.answer - 1];
- const ansLetterStr = (ansOpt && ansOpt.letter) ? ` (${ansOpt.letter})` : '';
 
  return `<div class="qcard ${isActCard ? 'active-qcard' : ''}" data-qid="${escapeHtml(q.qid)}" onmouseenter="setActiveCbtCard('${escapeHtml(q.qid)}')" onclick="setActiveCbtCard('${escapeHtml(q.qid)}')">
  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;flex-wrap:wrap;gap:6px;">
@@ -11135,9 +11192,9 @@ function renderCbtTab() {
  ${qImgsHtml}
  ${opts}
  ${revealed ? `<div class="q-exp">
- <b>정답: ${q.answer}번${escapeHtml(ansLetterStr)}</b><br>
+ <b>${escapeHtml(quizAnswer(q,[q.answer]))}</b><br>
  ${imgDesc ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:7px 10px;margin:6px 0;font-size:13px;color:#1e3a8a;">🖼 <b>도판 소견:</b> ${formatBodyHtml(imgDesc)}</div>` : ''}
- ${formatBodyHtml(q.explanation||'').replace(/\n/g,'<br>')}
+ ${quizExplanation(q)}
  ${expImgsHtml}
  </div>` : ''}</div>`;
  }).join('');
@@ -12201,14 +12258,15 @@ function srQCard(q,id,chapter,wrong,bookmark){
  const isCorrect=()=>!picked.length?null:picked.length===answers.length&&answers.every(a=>picked.includes(a));
  function draw(reveal){
   const selected=picked.length,correct=isCorrect();
-  const result=reveal?'<div class="sr-qresult'+(correct===false?' sr-qmiss':'')+'">'+(correct===true?'정답입니다 · ':correct===false?'오답입니다 · ':'')+'정답 '+answers.map(n=>n+'번'+(opts[n-1].letter?' ('+srQText(opts[n-1].letter)+')':'')).join(', ')+(selected?' <small>내 선택 '+picked.slice().sort((a,b)=>a-b).join(', ')+'번</small>':'')+'</div>':'';
+  const result=reveal?'<div class="sr-qresult'+(correct===false?' sr-qmiss':'')+'">'+(correct===true?'정답입니다 · ':correct===false?'오답입니다 · ':'')+srQText(quizAnswer(q,answers))+(selected?' <small>내 선택 '+srQText(quizNumbers(picked.slice().sort((a,b)=>a-b)))+'</small>':'')+'</div>':'';
   const choices=opts.map((o,i)=>{
    const n=i+1,yes=reveal&&answers.includes(n),on=picked.includes(n);
    const badges=reveal?[(o.r?'복원 보완':''),o.src,(yes?'정답':on?'내 선택':'')].filter(Boolean).map(x=>'<small>'+srQText(x)+'</small>').join(''):'';
-   return '<button type="button" class="sr-qopt'+(yes?' sr-qanswer':reveal&&on?' sr-qerror':'')+'" aria-pressed="'+on+'" data-srq-choice="'+n+'"'+(reveal?' disabled':'')+'><span>'+srQText(o.letter||n)+'</span><span>'+srQText(o.t)+badges+'</span></button>';
+   return '<button type="button" class="sr-qopt'+(yes?' sr-qanswer':reveal&&on?' sr-qerror':'')+'" aria-pressed="'+on+'" data-srq-choice="'+n+'"'+(reveal?' disabled':'')+'><span>'+n+'</span><span>'+srQText(o.t)+badges+'</span></button>';
   }).join('');
   const descriptor=multi?'R형 · '+answers.length+'개 선택':'한 개 선택';
-  const explanation=[q.imageDescKo||q.image_desc_ko,q.explanation,q.currentNoteKo||q.current_note_ko].filter(Boolean).map(t=>'<p>'+srQRich(t)+'</p>').join('');
+  const imageDesc=q.imageDescKo||q.image_desc_ko;
+  const explanation=reveal?((imageDesc?'<p>'+srQRich(imageDesc)+'</p>':'')+quizExplanation(q,true)):'';
   const back=reveal?'<section class="sr-qex">'+explanation+srQMedia(srQImages(q,true),true,true)+(q.conceptsHtml?'<details><summary>관련 개념</summary><div>'+srQRich(q.conceptsHtml)+'</div></details>':'')+'</section>':'';
   return '<article class="sr-qcard">'+result+'<div class="sr-qdesc">'+descriptor+(q.isOutOfDate?' · 구판 기준 주의':'')+(q.editionNote?' · '+srQText(q.editionNote):'') +questionReports.control(sourceQid,'간격 복습 · '+type,chapter)+'</div><div class="sr-qstem">'+srQText(q.stem)+'</div>'+srQMedia(srQImages(q,false),false,reveal)+'<div class="sr-qopts">'+choices+'</div>'+(!reveal&&multi?'<div class="sr-qcount" aria-live="polite">'+selected+' / '+answers.length+'개 선택</div>':'')+back+'</article>';
  }

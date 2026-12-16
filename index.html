@@ -3232,7 +3232,6 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 .book-panel .exp-p:first-child,.book-body>:first-child{margin-top:0}
 .book-panel .exp-p:last-child{margin-bottom:0}
 .book-article .trans-box>[data-ann-block]+[data-ann-block]{margin-top:1em}
-.book-article .exam-point-box{margin-top:1.65em}
 .book-article .exam-point-body+.exam-point-body{margin-top:.8em}
 .book-comparison summary{cursor:pointer;font-weight:650;padding:.6em 0;color:var(--exam-red)}
 .book-article .page-footer-nav>span{font-size:13px;color:var(--muted);white-space:nowrap}
@@ -8346,9 +8345,10 @@ function renderBookPage(pack,review){
  ${qbtn}
  ${review.length?`<button class="ref-btn review-ref" onclick="goToPage(${pack.cards.length},true)">절 마무리</button>`:''}
  </div>
+ ${callout}
  <div class="trans-box ${open?'open':''}" id="pageTransBox"><span class="trans-label">교재 영어 원문</span>${pieces.map(bookOriginal).join('')}</div>
  <div class="book-body">${bookBody(page)}</div>
- ${callout}${notes}
+ ${notes}
  <div class="page-footer-nav">
  <button class="pager-btn" onclick="stepPage(-1)" ${at===0&&sec<=0?'disabled':''}>◀ 이전 주제</button>
  <span>${at+1} / ${pages.length}</span>
@@ -10437,12 +10437,12 @@ function renderLectureTab() {
  ${review.length?`<button type="button" class="ref-btn review-ref" onclick="goToPage(${total},true)" title="이 절의 문단 요약을 한 페이지에서 보기">절 마무리</button>`:''}
  </div>
 
+ ${examCalloutHtml}
  <div class="trans-box ${showTrans ? 'open' : ''}" id="pageTransBox">
  <span class="trans-label">📖 교재 영어 원문</span>
  <div data-ann-block="c:${c.cardId}:trans">${formatBodyHtml(c.translationKo || '').replace(/(\S[ \t]+)(?=•[ \t])/g, '$1<br>')}</div>
  </div>
 
- ${examCalloutHtml}
  ${c.intro ? `<div class="intro-line" data-ann-block="c:${c.cardId}:intro">${formatBodyHtml(c.intro)}</div>` : ''}
  ${expHtml}
  ${!c.intro && !expHtml && review.length?`<p class="intro-line">이 문단의 요약은 <button type="button" class="ref-btn review-ref" onclick="goToPage(${total},true)">절 마무리</button>에서 확인하세요.</p>`:''}

@@ -1457,6 +1457,8 @@ body.brush-pan-y :is(#pageStage,#summaryScroll,#htmlTableContainer).touch-brush-
 .caption-box:not(.blind)>div:first-child{border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:9px!important;font-size:15px}
 .html-tbl-box,.ddx-table-wrap{box-shadow:none;border-radius:6px}
 .html-tbl-box table{font-size:14px}
+#htmlTableContainer td {white-space:pre-line}
+#htmlTableContainer .tbl-section td {background:var(--blue-bg);color:var(--rule-ink);font-weight:700}
 :is(.ddx-table,.html-tbl-box) th{background:var(--surface);color:var(--navy);font-weight:670}
 :is(.ddx-table,.html-tbl-box) tbody tr:nth-child(even) td{background:var(--card)}
 :is(.ddx-table,.html-tbl-box) td{color:var(--ink)}
@@ -10185,6 +10187,139 @@ function usableBoardTable(t) {
   t.rows.every(r=>Array.isArray(r)&&r.length>0&&r.every(scalar)) && t.rows.some(r=>r.some(visible));
 }
 
+// An EPUB can contain plates without HTML and several tables under the
+// same heading. Identify the actual grid independently of its position.
+const boardTableOwner = new Map();
+for (const [key,hashes] of Object.entries({
+ "table-1-1":[1145446692,1570232891],
+ "table-2-1":[1719576614],
+ "table-2-2":[1734928234],
+ "table-2-3":[49783730],
+ "table-3-1":[1449446236],
+ "table-3-2":[1610149212],
+ "table-3-3":[2710886382,2947088835],
+ "table-3-4":[2592826258],
+ "table-3-5":[304694846],
+ "table-3-6":[816706199],
+ "table-3-7":[4055731299],
+ "table-3-8":[1029579474,2811096394],
+ "table-3-9":[2257075747],
+ "table-3-10":[481124948,3615303260],
+ "table-3-11":[1379394501],
+ "table-4-3":[367937668],
+ "table-5-1":[282401144,3003931498],
+ "table-5-2":[3874879072],
+ "table-5-3":[1866197281],
+ "table-5-4":[1011239318],
+ "table-5-5":[4280016206],
+ "table-5-6":[816651241],
+ "table-5-7":[2216833674],
+ "table-5-8":[769277760],
+ "table-6-1":[744343633],
+ "table-6-2":[1018617919],
+ "table-6-3":[2054637653],
+ "table-6-4":[352010664],
+ "table-6-5":[960638169],
+ "table-6-6":[1580919182,2053200858],
+ "table-6-7":[1616171617],
+ "table-6-8":[1889958068],
+ "table-6-9":[63092547],
+ "table-6-10":[4035660246],
+ "table-6-11":[3615610786,3772871071],
+ "table-6-12":[3450978092],
+ "table-6-13":[2786994694],
+ "table-6-15":[1444098224,2099616547],
+ "table-6-17":[2199407713],
+ "table-7-1":[1518558945],
+ "table-7-2":[492379817],
+ "table-7-3":[3203174939],
+ "table-7-4":[2570785675],
+ "table-7-5":[1987976917,3614491224],
+ "table-7-6":[3386109934],
+ "table-7-7":[1768958650],
+ "table-7-8":[809791956],
+ "table-7-9":[422760347],
+ "table-7-11":[8547909],
+ "table-7-12":[4222908200],
+ "table-8-1":[1152587822],
+ "table-8-2":[1609052590],
+ "table-8-3":[2534738988],
+ "table-8-4":[2862453999],
+ "table-8-5":[2822596641],
+ "table-8-6":[3157155744],
+ "table-8-7":[1216779700],
+ "table-9-1":[2035333361],
+ "table-9-2":[13429532],
+ "table-9-3":[3701709927],
+ "table-9-4":[476686974],
+ "table-9-5":[520228440,1201024746],
+ "table-9-6":[2501993962,4154488008],
+ "table-9-7":[2876391477],
+ "table-9-8":[933276459,1147704244],
+ "table-9-9":[1030215121,4236244229],
+ "table-9-10":[406148739],
+ "table-10-1":[433978547],
+ "table-10-5":[2698936102],
+ "table-10-6":[2715913417],
+ "table-10-8":[2274102590,2759375252],
+ "table-11-1":[2121146687],
+ "table-11-3":[1869413085],
+ "table-11-4":[1023820961],
+ "table-12-2":[1514779006],
+ "table-12-3":[795720835,3486836009],
+ "table-12-4":[1931021986,2084506708],
+ "table-12-5":[3467959393],
+ "table-12-6":[488361592,3085167973],
+ "table-12-7":[4124928273],
+ "table-12-8":[4244575390],
+ "table-12-10":[2834545997,3738079801],
+ "table-12-11":[1716104106,4257986448],
+ "table-13-1":[3804198850],
+ "table-13-2":[2296063643,3430034591],
+ "table-13-3":[3080130916],
+ "table-13-4":[1801625603],
+ "table-13-5":[3213522190],
+ "table-13-6":[200931710],
+ "table-13-7":[700135390],
+ "table-13-8":[3431751810],
+ "table-13-9":[740060459,1734134226],
+ "table-13-10":[1352914310,2896102127],
+ "table-13-11":[637730536,2389659757],
+ "table-14-1":[2734839564,2800442080],
+ "table-14-2":[1954446287],
+ "table-14-3":[1805067439],
+ "table-14-6":[1986452591],
+ "table-15-3":[1187474903,1658612613],
+ "table-15-4":[238093423,1085532711],
+ "table-15-5":[64635080],
+ "table-15-6":[2627200281],
+ "table-15-7":[1854010593],
+ "table-15-8":[288562352,3565275516],
+ "table-15-9":[1980027956],
+ "table-15-10":[344471804],
+ "table-15-11":[1603711184],
+ "table-15-12":[157535046,2596236192]
+})) for (const hash of hashes) boardTableOwner.set(hash,key);
+
+function boardTableFor(id, fig) {
+ const t=fig?.htmlTable;
+ if (!usableBoardTable(t)) return null;
+ if (t.sourceId && t.sourceId!==id) return null;
+ if (!/^table-\d+-\d+$/.test(id)) return t;
+ const fileId=String(fig.file||'').match(/(?:^|\/)(table-\d+-\d+)\.\w+$/i)?.[1];
+ if (fileId && fileId.toLowerCase()!==id) return null;
+ const text=[t.headers,...t.rows].map(row=>row.join('')).join('')
+  .replace(/<\/?su[bp]>/gi,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const owner=boardTableOwner.get(boardTitleKey(text));
+ if (owner && owner!==id) return null;
+ return t;
+}
+function boardCellKey(pid,fid,table,row,col) {
+ // Old masks refer to unrelated words at the same offsets in misassigned tables.
+ const source=table.sourceId===fid ? fid+':source' : fid;
+ return ['tbl',pid,source,row,col].join(':');
+}
+
 function configureTableOriginal(pack,cur,table) {
  const btn=document.getElementById('btnTableOriginal');
  if (!btn) return;
@@ -10276,7 +10411,10 @@ function renderLeftBoard() {
  const capBox = document.getElementById('figCaptionBox');
  const tblBox = document.getElementById('htmlTableContainer');
  resetAnnotationSelectionIn(tblBox);
- const textTable=usableBoardTable(cur?.htmlTable);
+ const grid=boardTableFor(state.activeFigId,cur);
+ const textTable=!!grid;
+ const rejected=!!cur?.htmlTable && !grid;
+ if (!grid) tblBox.replaceChildren();
  configureTableOriginal(pack,cur,textTable);
 
  if (!cur) {
@@ -10312,8 +10450,15 @@ function renderLeftBoard() {
 
  if (textTable) {
  tblBox.style.display = 'block';
- const ths = cur.htmlTable.headers.map((h, ci) => `<th data-ann-block="tbl:${figureOwner(pack,state.activeFigId)}:${state.activeFigId}:head:${ci}">${escapeHtml(String(h??''))}</th>`).join('');
- const trs = cur.htmlTable.rows.map((r, ri) => `<tr>${r.map((c, ci) => `<td data-ann-block="tbl:${figureOwner(pack,state.activeFigId)}:${state.activeFigId}:${ri}:${ci}">${formatBodyHtml(String(c??''))}</td>`).join('')}</tr>`).join('');
+ const id=state.activeFigId, pid=figureOwner(pack,id);
+ const cellKey=(r,c)=>escapeHtml(boardCellKey(pid,id,grid,r,c)).replace(/"/g,'&quot;');
+ const ths=grid.headers.map((h,i)=>`<th scope="col" data-ann-block="${cellKey('head',i)}">${escapeHtml(String(h??''))}</th>`).join('');
+ const trs=grid.rows.map((row,r)=>{
+  const group=grid.sourceId===id && !['table-10-5','table-6-15','table-15-5'].includes(id)
+   && row.length>1 && row[0] && row.slice(1).every(v=>!String(v??'').trim());
+  if (group) return `<tr class="tbl-section"><td colspan="${grid.headers.length}" data-ann-block="${cellKey(r,0)}">${formatBodyHtml(String(row[0]))}</td></tr>`;
+  return `<tr>${row.map((v,c)=>`<td data-ann-block="${cellKey(r,c)}">${formatBodyHtml(String(v??''))}</td>`).join('')}</tr>`;
+ }).join('');
  tblBox.innerHTML = `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
  tblBox.querySelectorAll('[data-ann-block]').forEach(el => renderAnnotationsIntoElement(el, el.dataset.annBlock));
  } else {
@@ -10326,7 +10471,7 @@ function renderLeftBoard() {
  } else {
  capBox.className = 'caption-box';
  const headTitle = [cur.label, cur.title].filter(Boolean).join(' · ');
- capBox.innerHTML = `<div style="font-weight:700;color:#ffffff;margin-bottom:5px;">${escapeHtml(headTitle)}</div><div>${formatCaptionHtml(cur.captionKo || '')}</div>`;
+ capBox.innerHTML = `<div style="font-weight:700;color:#ffffff;margin-bottom:5px;">${escapeHtml(headTitle)}</div><div>${rejected ? '' : formatCaptionHtml(cur.captionKo || '')}</div>`;
  }
 
  syncMobileUiState();
@@ -12357,7 +12502,7 @@ async function srMaskCards(packs=state.packs,marks=progress){
      if(!image.getAttribute('src'))fail();
     }catch(_){fail()}
    }
-   add({id,kind:'mask',chapter:chapterOf(pack),label:fig.htmlTable?'표 원본 가림막':'도판 가림막',front:()=>display(false),back:()=>display(true),mount});
+   add({id,kind:'mask',chapter:chapterOf(pack),label:boardTableFor(fid,fig)?'표 원본 가림막':'도판 가림막',front:()=>display(false),back:()=>display(true),mount});
   }
  }
  const compareKeys=new Set([...blocks.keys()].filter(k=>k.startsWith('cmp:')).map(k=>k.split(':')[1]));
@@ -12377,7 +12522,8 @@ async function srMaskCards(packs=state.packs,marks=progress){
   }
   for(const [fid,fig] of Object.entries(pack.figures||{})){
    imageMasks(pack,fid,fig);
-   if(fig?.htmlTable)tableMasks(pack,fig.htmlTable,fig.title||fig.label,'표 가림막',(r,c)=>['tbl',pid,fid,r,c].join(':'));
+   const grid=boardTableFor(fid,fig);
+   if(grid)tableMasks(pack,grid,fig.title||fig.label,'표 가림막',(r,c)=>boardCellKey(pid,fid,grid,r,c));
   }
   list(pack.ddxSets).forEach((d,i)=>{
    if(d)tableMasks(pack,d,d.title,'비교표 가림막',(r,c)=>['ddx',pid,d.id||i,r,c].join(':'));

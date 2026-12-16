@@ -3285,6 +3285,8 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 .book-article .exp-p{white-space:normal}
 .book-article .trans-box .book-panel{white-space:normal}
 .book-article .trans-box .book-panel [data-ann-block]{white-space:pre-line}
+.book-article .trans-box .book-panel [data-ann-block]+[data-ann-block]{margin-top:.9em}
+.book-article .book-body .exp-p>.book-inline{color:var(--book-purple);font-weight:750}
 .book-article .trans-box [data-ann-block]{overflow-wrap:anywhere}
 .review-title select.review-source{min-width:0;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 
@@ -3715,6 +3717,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 <div class="toast" id="toastMsg"></div>
 
+<script src="./reading-16-21.js"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -7079,6 +7082,23 @@ const bookCards={
 
 // Reading pages are projections of source cards. No cached objects, annotation
 // keys, test links or progress IDs are renumbered when page boundaries change.
+const currentReading = window.robbinsReading16;
+if(currentReading){
+ Object.assign(bookTopics,currentReading.topics);
+ Object.assign(bookCards,currentReading.cards);
+}
+// Some exam callouts compare two entities in independent parts of the same card.
+// Keep the original annotation offsets even when the two parts appear separately.
+function examFragment(c,part,exam) {
+ const text=c.examSummary||'';
+ const cut=currentReading?.examCuts[boardTitleKey(c.title)];
+ if(cut && cut[0]===boardTitleKey(text)) {
+  const [,at,length,end]=cut;
+  if(part===0)return {exam:text.slice(0,at)+end,examOrigin:0};
+  if(part===1)return {exam:text.slice(at+length),examOrigin:originalOffset(text,at+length)};
+ }
+ return (exam<0?-1-exam:exam)===part?{exam:text,comparison:exam<0}:{};
+}
 const pageCache = new WeakMap();
 function bookRow(c) {
  const row = bookCards[boardTitleKey(c.title)];
@@ -7091,7 +7111,7 @@ function bookRow(c) {
 function bookSliceForQuestion(c,qid) {
  const row=bookRow(c), rule=row?.[3];
  const key=String(qid||'').toUpperCase();
- const extra=row?.[5]?.[key.replace(/^PX:.*_EXP0*(\d+)$/,'e$1')];
+ const extra=row?.[5]?.[key] ?? row?.[5]?.[key.replace(/^PX:.*_EXP0*(\d+)$/,'e$1')];
  if(Number.isInteger(extra))return extra;
  const slot=(c.relatedQids||[]).indexOf(qid);
  return rule && slot>=0 ? Number(rule[1][slot])||0 : 0;
@@ -7100,7 +7120,7 @@ function bookPages(pack) {
  const cards=pack.cards||[];
  if(pageCache.has(cards))return pageCache.get(cards);
  const pages=[], index=[];
- const enabled=/^ch(?:0[1-9]|1[0-5])$/.test(pack.chapterId);
+ const enabled=/^ch(?:0[1-9]|1[0-9]|2[01])$/.test(pack.chapterId);
  cards.forEach((c,i)=>{
   const rule=enabled && bookRow(c);
   const [group,styles,cuts=[],routing]=rule||[0,'b'];
@@ -7123,7 +7143,7 @@ function bookPages(pack) {
    const refs=(ids,ord)=>(ids||[]).filter((v,n)=>String(routing?.[ord]?.[n]??0)===String(part));
    const exam=routing?.[2]??0;
    page.pieces.push({c,i,part,paras,offset,endOffset,figs:refs(c.figIds,0),qids:refs(c.relatedQids,1),
-    exam:(exam<0?-1-exam:exam)===part && c.examSummary,comparison:exam<0,split:cuts.length>0});
+    ...examFragment(c,part,exam),split:cuts.length>0});
    index[i].push(page.at);
   }
  });
@@ -8221,6 +8241,7 @@ const bookHeadings={
 2770784065:[["c",0,21]]
 };
 
+if(currentReading)Object.assign(bookHeadings,currentReading.headings);
 const cardMarks=new WeakMap();
 function readingMarks(c){
  if(cardMarks.has(c))return cardMarks.get(c);
@@ -8290,17 +8311,24 @@ function bookBody(page){
     }
    }
    body+=formatBodyHtml(p.slice(pos,b));
+   if(a===0 && /^\*\*Pathogenesis(?: of [^*]+)?\*\*/.test(p))
+    body=body.replace(/^<strong class="blk-b">/,'<strong class="blk-b book-inline">');
    out.push(`<p class="exp-p" data-source-index="${i}" data-ann-block="c:${attrText(c.cardId)}:p:${j}" data-origin="${originalOffset(p,a)}">${body}</p>`);
   }
  }
  close();
  return out.join('');
 }
-function bookOriginal({c,offset,endOffset,paras}){
+function bookOriginal({c,offset,endOffset,paras},plain=false){
  const raw=c.translationKo||'', type=paras[0]?.kind;
  const key=attrText(c.cardId);
  const format=s=>formatBodyHtml(s).replace(/(\S[ \t]+)(?=•[ \t])/g,'$1<br>');
  let prefix='',formatted='',pos=offset;
+ // The original subheading is already the green panel title in this source.
+ if(type==='m' && raw.slice(pos).startsWith('MORPHOLOGY ')) {
+  pos+='MORPHOLOGY '.length;
+  offset=pos;
+ }
  for(const m of readingMarks(c)){
   if(m.start<offset || m.start>=endOffset || m.end>endOffset)continue;
   if(m.start===m.end && m.start===offset){prefix+=titleNode(m);continue;}
@@ -8313,15 +8341,37 @@ function bookOriginal({c,offset,endOffset,paras}){
  }
  formatted+=format(raw.slice(pos,endOffset));
  const block=prefix+`<div data-ann-block="c:${key}:trans" data-origin="${originalOffset(raw,offset)}">${formatted}</div>`;
- return type==='m'||type==='k' ? `<section class="book-panel book-${type}"><h3>${type==='m'?'Morphology':'Key Concepts'}</h3><div>${block}</div></section>` : block;
+ return plain===true ? block : type==='m'||type==='k' ? `<section class="book-panel book-${type}"><h3>${type==='m'?'Morphology':'Key Concepts'}</h3><div>${block}</div></section>` : block;
 }
 
+function originalTopic(pieces,pack) {
+ if(!currentReading?.sections[pack.packOrder])return pieces.map(bookOriginal).join('');
+ const out=[];
+ let box='';
+ for(const piece of pieces){
+  const type=piece.paras[0]?.kind;
+  if(box && type!==box){out.push('</div></section>');box='';}
+  if(!box && (type==='m'||type==='k')){
+   box=type;
+   out.push('<section class="book-panel book-'+type+'"><h3>'+(type==='m'?'Morphology':'Key Concepts')+'</h3><div>');
+  }
+  const {c}=piece;
+  // The table legend before the next heading belongs to the peptic ulcer table.
+  const legend='NSAIDs, Nonsteroidal antiinflammatory drugs; PUD, peptic ulcer disease.';
+  const follows=c.cardId==='ch17_p12_c02' && pack.cards[piece.i+1]?.translationKo?.startsWith(legend);
+  const skip=c.cardId==='ch17_p12_c03' && c.translationKo.startsWith(legend) && !piece.offset;
+  out.push(bookOriginal(skip?{...piece,offset:legend.length+2}:piece,true));
+  if(follows)out.push(bookOriginal({c:pack.cards[piece.i+1],offset:0,endOffset:legend.length,paras:[]},true));
+ }
+ if(box)out.push('</div></section>');
+ return out.join('');
+}
 function renderBookPage(pack,review){
  const {pages}=bookPages(pack), page=activeBookPage(pack);
  const {pieces,at}=page, stage=document.getElementById('pageStage');
  const c=pack.cards[state.activePageIndex];
  const focus=pieces.find(x=>x.c===c);
- const showAnchor=focus && !focus.split && pieces.length>1 && focus!==pieces[0];
+ const showAnchor=focus && !focus.split && pieces.length>1 && focus!==pieces[0] && !currentReading?.sections[pack.packOrder];
  const bar=document.getElementById('subsecChipBar');
  bar.classList.toggle('open',pages.length>1);
  bar.innerHTML=pages.length===1?'':pages.map((p,n)=>`<button type="button" class="subsec-pill book-chip ${at===n?'active':''}" ${at===n?'aria-current="page"':''} title="${attrText(p.title)}" onclick="goToTopic(${n})">${escapeHtml(p.title)}</button>`).join('');
@@ -8333,7 +8383,7 @@ function renderBookPage(pack,review){
  const qids=uniqueRefs(page,'qids').filter(q=>pack.boardQuestions?.[q]);
  const qbtn=qids.length?`<button class="btn-exam-q" onclick="openBoardExamModal(${attrText(JSON.stringify(qids))})">관련 기출문제 · ${qids.length}</button>`:'';
  const exam=pieces.filter(p=>p.exam).map(p=>{
-  const text=`<div class="exam-point-body" data-ann-block="c:${attrText(p.c.cardId)}:exam">${formatBodyHtml(p.exam)}</div>`;
+  const text=`<div class="exam-point-body" data-ann-block="c:${attrText(p.c.cardId)}:exam" data-origin="${p.examOrigin||0}">${formatBodyHtml(p.exam)}</div>`;
   return p.comparison?`<details class="book-comparison"><summary>관련 주제 비교</summary>${text}</details>`:text;
  }).join('');
  const callout=exam||qbtn?`<div class="exam-point-box"><div class="exam-point-head">
@@ -8349,11 +8399,11 @@ function renderBookPage(pack,review){
  <div class="ref-links">${fBtns}
  <button class="ref-btn book-source-btn" onclick="toggleSingleCardTrans()">교재 영어 원문 <span aria-hidden="true"></span></button>
  <button class="ref-btn" onclick="editMemo(getActivePack().cards[state.activePageIndex].cardId)">메모</button>
- ${qbtn}
+ ${currentReading?.sections[pack.packOrder]?'':qbtn}
  ${review.length?`<button class="ref-btn review-ref" onclick="goToPage(${pack.cards.length},true)">절 마무리</button>`:''}
  </div>
  ${callout}
- <div class="trans-box ${open?'open':''}" id="pageTransBox"><span class="trans-label">교재 영어 원문</span>${pieces.map(bookOriginal).join('')}</div>
+ <div class="trans-box ${open?'open':''}" id="pageTransBox"><span class="trans-label">교재 영어 원문</span>${originalTopic(pieces,pack)}</div>
  <div class="book-body">${bookBody(page)}</div>
  ${notes}
  <div class="page-footer-nav">
@@ -8437,6 +8487,25 @@ function attrText(value) {
 // The feed is split for uploading. Join adjacent numbered continuations for
 // reading, without changing pack IDs, cache revisions, or paragraph ownership.
 function readingSections(metas) {
+ // Join the numbered parts of each parent section. Preserve the raw
+ // section ID and source offsets used by saved notes and question links.
+ const spec=currentReading?.sections;
+ if(metas.length && spec && metas.every(m=>spec[m.packOrder] && /^ch(?:1[6-9]|2[01])$/.test(m.chapterId))){
+  const result=[];
+  for(const m of metas){
+   const [number,name]=spec[m.packOrder];
+   let g=result.at(-1);
+   if(!g || g.number!==String(number) || g.members.at(-1).packOrder+1!==m.packOrder){
+    g={...m,number:String(number),partTitle:String(number).padStart(2,'0')+' · '+name,
+       members:[],cardCount:0,qCount:0,bqCount:0,figCount:0,cardOutline:[]};
+    result.push(g);
+   }
+   g.members.push(m);
+   g.cardOutline.push(...(m.cardOutline||[]));
+   for(const key of ['cardCount','qCount','bqCount','figCount'])g[key]+=Number(m[key])||0;
+  }
+  return result;
+ }
  const groups=[];
  for(const m of metas){
   const match=String(m.partTitle||'').trim().match(/^(?:(?:Part\s*)?\d+\s*·\s*)?(?:(\d+)(?:-\d+)?\.\s*)?(.+)$/i);
@@ -8514,6 +8583,10 @@ function readerLayout(){
    for(const name of ['cards','questions','summaryCards','ddxSets'])pack[name]=src.flatMap(p=>p[name]||[]);
    pack.boardQuestions=Object.assign({},...src.map(p=>p.boardQuestions||{}));
    pack.figures=Object.assign({},...src.map(p=>p.figures||{}));
+   if(g.members[0].packOrder===2107 && /Gleason|Grade Group/i.test(pack.figures['table-21-7']?.title||'')){
+    // This prostate table is still available in the prostate section.
+    delete pack.figures['table-21-7'];
+   }
   }
   views.set(g.packId,pack);
   return pack;
@@ -8541,7 +8614,9 @@ function getActivePack() {
  // A figure may be referenced on both sides of an old section boundary.
  if((pack.sources?.length||0)<2)return pack;
  const owner=pack.sources.find(p=>p.cards.includes(pack.cards[state.activePageIndex]));
- return {...pack,figures:{...pack.figures,...owner?.figures}};
+ const figures={...pack.figures,...owner?.figures};
+ if(pack.packOrder===2107 && /Gleason|Grade Group/i.test(figures['table-21-7']?.title||''))delete figures['table-21-7'];
+ return {...pack,figures};
 }
 function figureOwner(pack,id){
  const source=pack.sources?.find(p=>p.cards.includes(pack.cards[state.activePageIndex]) && p.figures?.[id]);
@@ -11408,12 +11483,13 @@ function boardTitleKey(title){
 // Old CBT tabs can send pre-update pack and card numbers. Consult the
 // same site's current destinations, retaining an explicit alternative.
 async function upgradeBoardLink(target){
- const address=new URL('lecture-links.js?reader=2',CBT_SITE_URL);
- if(!target.qid || target.sig!=null || location.origin!==address.origin)return target;
+ const address=new URL('lecture-links.js?reader=3',CBT_SITE_URL);
+ const revised=/^ch(?:1[6-9]|2[01])$/.test(target.chapter);
+ if(!target.qid || (target.sig!=null && (!revised || currentReading?.cards[target.sig])) || location.origin!==address.origin)return target;
  let timer;
  try {
   const mod=await Promise.race([import(address.href),new Promise(done=>{timer=setTimeout(done,2200);})]);
-  const match=mod?.lookupLectureLink?.(target.qid,target.pack,target.card);
+  const match=mod?.lookupLectureLink?.(target.qid,target.pack,target.card,target.sig);
   return match ? {...target,...match} : target;
  } catch(_){return target;}
  finally{clearTimeout(timer);}

@@ -3214,6 +3214,48 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  .reader-load .load-meter{flex:1 0 100%;order:3;height:5px}
  .reader-load[data-phase=failed] time{display:none}
 }
+
+/* Keep the textbook's sequence, including unboxed subheadings. */
+.book-article{--clinical:#255d9b;--mechanism:#9b442f;--m-tint:#eff9f5;--k-tint:#eff5fe;--m-edge:#53a78c;--k-edge:#799dcc}
+.book-article .page-title{overflow-wrap:anywhere}
+.book-article .page-title>span{color:var(--muted)}
+.book-article .book-head{font:italic 700 1.19em/1.35 Georgia,serif;letter-spacing:.005em;margin:1.55em 0 .45em}
+.book-article .book-head:first-child{margin-top:0}
+.book-article .book-head+.exp-p{margin-top:0}
+.book-article .book-c{color:var(--clinical)}
+.book-article .book-p{color:var(--mechanism)}
+.book-panel{margin:1.45em 0;overflow-wrap:anywhere;border:1px solid var(--panel-edge);background:var(--panel-bg);color:var(--ink);border-radius:4px}
+.book-panel.book-m{--panel-bg:var(--m-tint);--panel-edge:var(--m-edge);--band:#08765c}
+.book-panel.book-k{--panel-bg:var(--k-tint);--panel-edge:var(--k-edge);--band:#285c9e}
+.book-panel>h3{margin:-1px -1px 0;background:var(--band);color:#fff;border-radius:4px 4px 0 0;letter-spacing:.065em;line-height:1.35;font-weight:750;font-size:.9em;text-transform:uppercase;padding:.56em 1.05em}
+.book-panel>div{padding:clamp(12px,2.8cqw,19px)}
+.book-panel .exp-p:first-child,.book-body>:first-child{margin-top:0}
+.book-panel .exp-p:last-child{margin-bottom:0}
+.book-article .trans-box>[data-ann-block]+[data-ann-block]{margin-top:1em}
+.book-article .exam-point-box{margin-top:1.65em}
+.book-article .exam-point-body+.exam-point-body{margin-top:.8em}
+.book-comparison summary{cursor:pointer;font-weight:650;padding:.6em 0;color:var(--exam-red)}
+.book-article .page-footer-nav>span{font-size:13px;color:var(--muted);white-space:nowrap}
+.book-source-btn span::after{content:'▾'}
+.book-article:has(#pageTransBox.open) .book-source-btn span::after{content:'▴'}
+.subsec-bar .subsec-pill.book-chip{max-width:min(78vw,370px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-read-theme=dark] .book-article{--clinical:#9ecaff;--mechanism:#ffaf95;--m-tint:#142e2b;--k-tint:#16293f;--m-edge:#3c947e;--k-edge:#537bb0}
+@media(prefers-color-scheme:dark){
+ :root:not([data-read-theme]) .book-article,:root[data-read-theme=auto] .book-article{--clinical:#9ecaff;--mechanism:#ffaf95;--m-tint:#142e2b;--k-tint:#16293f;--m-edge:#3c947e;--k-edge:#537bb0}
+}
+
+.book-article .book-source-label{font-size:13px;font-weight:650;color:var(--muted);margin-bottom:6px}
+.book-article span.book-head{display:block}
+.book-article span.book-head::before{content:attr(aria-label)}
+.book-article .book-panel>h3{color:#fff!important}
+.book-article .exam-point-label{overflow-wrap:anywhere}
+.book-article .exam-point-head{flex-wrap:wrap}
+.book-article .exp-p{white-space:normal}
+.book-article .trans-box .book-panel{white-space:normal}
+.book-article .trans-box .book-panel [data-ann-block]{white-space:pre-line}
+.book-article .trans-box [data-ann-block]{overflow-wrap:anywhere}
+.review-title select.review-source{min-width:0;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+
 </style>
 </head>
 <body>
@@ -3396,10 +3438,10 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  <button class="pager-btn" id="btnPrevTop" onclick="stepPage(-1)">◀ 이전<span class="pager-lbl-extra"> 문단</span></button>
  </div>
  <div class="pager-center">
- <select id="pageJumpSelect" class="pager-select" onchange="goToPage(Number(this.value), true)"></select>
+ <select id="pageJumpSelect" class="pager-select" onchange="goToTopic(Number(this.value))"></select>
  <div class="pager-progress"><div class="pager-progress-bar" id="pagerProgBar" style="width:0%"></div></div>
  </div>
- <button class="pager-btn" id="btnNextTop" onclick="stepPage(1)">다음<span class="pager-lbl-extra"> 문단</span> ▶</button>
+ <button class="pager-btn" id="btnNextTop" onclick="stepPage(1)">다음<span class="pager-lbl-extra"> '+unit+'</span> ▶</button>
  </div>
  <div class="subsec-bar" id="subsecChipBar"></div>
  <div class="brush-banner" id="brushBanner">
@@ -4687,7 +4729,8 @@ function computeTargetsFromBrushHits(blocks, mapsByKey, startHit, endHit) {
  const s = (bi === first.blockIdx) ? first.charIdx : 0;
  const e = (bi === last.blockIdx) ? Math.min(total, last.charIdx + 1) : total;
  if (e > s && bEl.textContent.slice(s, e).trim().length > 0) {
- out.push({ blockKey: bKey, start: s, end: e });
+ const origin=Number(bEl.dataset.origin)||0;
+ out.push({ blockKey: bKey, start:s+origin, end:e+origin,origin });
  }
  }
  return out;
@@ -4709,7 +4752,8 @@ function renderLiveBrushFromTargets(targets, mapsByKey, tool) {
  const chars = mapsByKey[t.blockKey];
  if (!chars) return;
  let curLine = null;
- for (let i = t.start; i < t.end && i < chars.length; i++) {
+ const origin=t.origin||0;
+ for (let i = t.start-origin; i < t.end-origin && i < chars.length; i++) {
  const c = chars[i];
  if (!c.valid || (c.right - c.left <= 0)) continue;
  if (!curLine || Math.abs(c.cy - curLine.cy) > 9 || c.left < curLine.left - 18) {
@@ -4776,7 +4820,8 @@ function extractBlocksFromRange(range) {
  const start = pre.cloneContents().textContent.length;
  const end = start + sliceTxt.length;
  if (end > start) {
- results.push({ blockKey: blockEl.dataset.annBlock, start, end });
+ const origin=Number(blockEl.dataset.origin)||0;
+ results.push({ blockKey:blockEl.dataset.annBlock, start:start+origin, end:end+origin });
  }
  } catch (_) {}
  });
@@ -4957,7 +5002,14 @@ function clearCurrentPageTextAnnotations() {
  const prefix = 'c:' + card.cardId + ':';
  const review=inSectionReview(pack);
  const reviewKeys=review?new Set(reviewRows(pack).flatMap(row=>row.points.map(pt=>pt.key))):null;
- const keys = Object.keys(progress.textAnnotations || {}).filter(k=>review?reviewKeys.has(k):k.startsWith(prefix)&&!k.startsWith(prefix+'b:'));
+ const bounds=new Map();
+ if(!review && bookPages(pack).enabled){
+  document.querySelectorAll('#pageStage [data-ann-block]').forEach(el=>{
+   const start=Number(el.dataset.origin)||0;
+   bounds.set(el.dataset.annBlock,[start,start+el.textContent.length]);
+  });
+ }
+ const keys = Object.keys(progress.textAnnotations || {}).filter(k=>review?reviewKeys.has(k):bounds.size?bounds.has(k):k.startsWith(prefix)&&!k.startsWith(prefix+'b:'));
  if (!keys.length) {
  showToast('현재 페이지에 저장된 본문 표시나 가림막이 없습니다.');
  return;
@@ -4965,8 +5017,15 @@ function clearCurrentPageTextAnnotations() {
  if (!confirm(review?'이 절의 문단 요약에 남긴 표시만 모두 지울까요? 본문과 핵심 요약 표시는 유지됩니다.':'현재 문단 페이지의 본문 형광펜·밑줄·가림막을 모두 초기화할까요?')) return;
  exitAllEditModes();
  keys.forEach(k => {
- (progress.textAnnotations[k] || []).forEach(a => delete state.translucentIds['tm:' + a.id]);
- delete progress.textAnnotations[k];
+ const [a,b]=bounds.get(k)||[0,Infinity];
+ const kept=(progress.textAnnotations[k]||[]).filter(mark=>{
+  if(mark.end<=a||mark.start>=b)return true;
+  if(mark.start<a){mark.end=a;return true;}
+  if(mark.end>b){mark.start=b;return true;}
+  delete state.translucentIds['tm:'+mark.id];return false;
+ });
+ if(kept.length)progress.textAnnotations[k]=kept;
+ else delete progress.textAnnotations[k];
  });
  saveLocalState(true);
  pushCloudProgress(false);
@@ -5242,8 +5301,9 @@ function renderAnnotationsIntoElement(blockEl, blockKey) {
  const fullLen = blockEl.textContent.length;
  if (!fullLen) return;
 
+ const origin=Number(blockEl.dataset.origin)||0;
  const valid = anns
- .map(a => ({ ...a, start: Math.max(0, Math.min(fullLen, a.start)), end: Math.max(0, Math.min(fullLen, a.end)) }))
+ .map(a => ({ ...a, start: Math.max(0, Math.min(fullLen, a.start-origin)), end: Math.max(0, Math.min(fullLen, a.end-origin)) }))
  .filter(a => a.end > a.start);
  if (!valid.length) return;
 
@@ -5340,7 +5400,7 @@ function attachTextAnnotationGestures(sp, blockEl, blockKey, maskId, allIds) {
  if (!ann) return;
  const charMap = buildBlockCharRects(blockEl);
  const idx = hitTestCharInMap(charMap, e.clientX, e.clientY);
- const grabIdx = (idx !== null) ? idx : Math.floor((ann.start + ann.end) / 2);
+ const grabIdx = (idx !== null) ? idx+(Number(blockEl.dataset.origin)||0) : Math.floor((ann.start + ann.end) / 2);
  activeTextDrag = {
  mode: 'move',
  blockEl, blockKey, annId: primaryId,
@@ -5445,18 +5505,18 @@ function nudgeEditingTextAnn(action) {
  const { blockKey, annId } = state.editingTextAnn;
  const blockEl = currentEditBlock;
  if (!blockEl) return;
- const fullLen = blockEl.textContent.length;
+ const origin=Number(blockEl.dataset.origin)||0, fullLen=origin+blockEl.textContent.length;
  const ann = (progress.textAnnotations[blockKey] || []).find(a => a.id === annId);
  if (!ann) return;
  const len = ann.end - ann.start;
 
- if (action === 'moveLeft' && ann.start > 0) {
+ if (action === 'moveLeft' && ann.start > origin) {
  ann.start -= 1; ann.end -= 1;
  } else if (action === 'moveRight' && ann.end < fullLen) {
  ann.start += 1; ann.end += 1;
  } else if (action === 'expand') {
  if (ann.end < fullLen) ann.end += 1;
- else if (ann.start > 0) ann.start -= 1;
+ else if (ann.start > origin) ann.start -= 1;
  } else if (action === 'shrink' && len > 1) {
  ann.end -= 1;
  }
@@ -5756,23 +5816,24 @@ window.addEventListener('pointermove', e => {
  if (idx === null) return;
  const ann = (progress.textAnnotations[d.blockKey] || []).find(a => a.id === d.annId);
  if (!ann) return;
- const fullLen = d.fullLen || d.blockEl.textContent.length;
+ const origin=Number(d.blockEl.dataset.origin)||0;
+ const fullLen = origin+(d.fullLen || d.blockEl.textContent.length);
  const cObj = cmap[idx];
- const boundaryIdx = (cObj && e.clientX >= (cObj.left + cObj.right) / 2) ? (idx + 1) : idx;
+ const boundaryIdx = origin+((cObj && e.clientX >= (cObj.left + cObj.right) / 2) ? (idx + 1) : idx);
 
  if (d.mode === 'start') {
  ann.start = Math.max(0, Math.min(ann.end - 1, boundaryIdx));
  } else if (d.mode === 'end') {
- ann.end = Math.min(fullLen, Math.max(ann.start + 1, Math.max(idx + 1, boundaryIdx)));
+ ann.end = Math.min(fullLen, Math.max(ann.start + 1, Math.max(origin+idx + 1, boundaryIdx)));
  } else if (d.mode === 'move') {
  const len = d.origEnd - d.origStart;
  const maxS = Math.max(0, fullLen - len);
- const nextS = Math.max(0, Math.min(maxS, idx - d.grabOffset));
+ const nextS = Math.max(origin, Math.min(maxS, origin+idx - d.grabOffset));
  ann.start = nextS;
  ann.end = nextS + len;
  }
  d.dirty = true;
- const previewRange = buildDomRangeFromOffsets(d.blockEl, ann.start, ann.end);
+ const previewRange = buildDomRangeFromOffsets(d.blockEl, ann.start-origin, ann.end-origin);
  if (previewRange) {
  const layer = document.getElementById('liveBrushLayer');
  const rects = Array.from(previewRange.getClientRects());
@@ -6659,6 +6720,498 @@ function migrateSplitBlockAnnotations() {
 }
 
 // The review is a view of existing bullet blocks, never an extra pack or textbook card.
+// Ordered topic titles and source-card title fingerprints for chapters 1–15.
+// Rows encode group, paragraph styles, optional source boundaries, references, and a text revision guard.
+const bookTopics=["","Foundations of pathology","The genome","Noncoding DNA","Histone organization","MicroRNA and siRNA","Long noncoding RNA","Gene editing","Intracellular organelles","Plasma membrane","Membrane transport","Cytoskeleton","Cell-cell interactions","Endoplasmic reticulum and Golgi apparatus","Waste disposal","Cellular metabolism","Cellular signaling","Signal transduction","Signaling networks and transcription factors","Growth factors and receptors","Extracellular matrix","Components of the extracellular matrix","Cell proliferation and the cell cycle","Stem cells","Regenerative medicine","Introduction to pathology","Cellular responses to stress and injury","Causes of cell injury","Cellular stress responses","Integrated stress response and unfolded protein response","Autophagy","Reversible cell injury","Cell death","Necrosis","Patterns of tissue necrosis","Cell injury and necrosis · Key Concepts","Apoptosis","Apoptosis · Morphology and mechanisms","Intrinsic pathway","Extrinsic pathway","Clearance of apoptotic cells","Necroptosis","Pyroptosis","Ferroptosis","Regulated cell death · Key Concepts","Mechanisms of cell injury","Mitochondrial injury","Membrane damage","Oxidative stress","Calcium homeostasis","Mechanisms of cell injury · Key Concepts","Hypoxic and ischemic injury","Ischemia-reperfusion injury","Chemical injury","Examples of cell injury · Key Concepts","Hypertrophy","Hyperplasia","Atrophy","Metaplasia","Cellular adaptations · Key Concepts","Intracellular accumulation","Lipids","Proteins and hyaline change","Glycogen","Exogenous pigments","Lipofuscin and melanin","Hemosiderin","Pathologic calcification","Dystrophic calcification","Metastatic calcification","Intracellular deposits and calcification · Key Concepts","Cellular aging","Mechanisms of aging","Cellular aging · Key Concepts","","Inflammation","","Causes and recognition of inflammation","Acute inflammation","Vascular reactions","Lymphatic vessels and lymph nodes","Vascular reactions · Key Concepts","Leukocyte recruitment","Chemotaxis","Leukocyte recruitment · Key Concepts","","Phagocytosis","Intracellular destruction","Lysosomal enzymes","Neutrophil extracellular traps","Leukocyte-mediated injury","Acute inflammation","Inflammatory mediators","Vasoactive amines","Arachidonic acid metabolites","Cytokines","Chemokines","Chemokines and other cytokines","Complement system","Other inflammatory mediators","Kinins","Principal mediators of inflammation","Serous inflammation","Fibrinous inflammation","Suppurative inflammation","Ulcers","Outcomes of acute inflammation","Chronic inflammation","Macrophages","Lymphocytes","Other cells in chronic inflammation","Granulomatous inflammation","Chronic inflammation · Key Concepts","Systemic effects of inflammation","Tissue repair","Regeneration","Scar formation","Angiogenesis","Connective tissue deposition and remodeling","Cutaneous wound healing","Defects in healing","Excessive scarring","Wound healing · Key Concepts","Edema and effusions","Mechanisms of edema","Edema · Morphology and clinical features","Hyperemia and congestion","Hemostasis","Platelet activation","Coagulation cascade","Endothelium and hemostasis","Coagulation · Key Concepts","Hemorrhagic disorders","Thrombosis","Hypercoagulability","Heparin-induced thrombocytopenia","Vaccine-induced thrombotic thrombocytopenia","Antiphospholipid syndrome","Thrombi","Venous and arterial thrombosis","Thrombosis · Key Concepts","Disseminated intravascular coagulation","Embolism","Pulmonary thromboembolism","Systemic thromboembolism","Fat embolism","Air embolism and decompression sickness","Amniotic fluid embolism","Embolism · Key Concepts","Infarction","Shock","Septic shock","Stages of shock","Genetic disorders","Mutations","Mendelian inheritance","Autosomal dominant inheritance","Autosomal recessive inheritance","X-linked inheritance","Mendelian inheritance · Key Concepts","Molecular basis of single-gene disorders","Enzyme defects","Marfan syndrome","Ehlers-Danlos syndromes","Marfan syndrome · Key Concepts","Ehlers-Danlos syndromes · Key Concepts","Familial hypercholesterolemia","Familial hypercholesterolemia · LDL receptor","Lysosomal storage diseases","GM2 gangliosidoses","Tay-Sachs disease","Niemann-Pick disease","Gaucher disease","Mucopolysaccharidoses","Lysosomal storage diseases · Key Concepts","Glycogen storage diseases","","","Multigenic disorders","Karyotyping","Numerical chromosome abnormalities","Structural chromosome abnormalities","Down syndrome","Other trisomies","22q11.2 deletion syndrome","Autosome disorders · Key Concepts","Sex chromosome disorders","Klinefelter syndrome","Turner syndrome","Disorders of sex development","Sex chromosome disorders · Key Concepts","Nonclassical inheritance","Trinucleotide repeats","Fragile X syndrome","Mitochondrial inheritance","Genomic imprinting","Mosaicism","Molecular genetic diagnosis","Indications for testing","PCR","Chromosomal alterations","Polymorphic markers","Epigenetic alterations","Next-generation sequencing","Clinical applications of sequencing","Liquid biopsy","Innate and adaptive immunity","Innate immunity","Pattern recognition receptors","","Reactions of innate immunity","Adaptive immunity and lymphocytes","Lymphocyte diversity and clonal selection","T lymphocytes","B cells","Antigen-presenting cells","Macrophages","Lymphoid tissues","MHC molecules","Cytokines","Antigen presentation and lymphocyte activation","Cell-mediated immunity","Cytotoxic T lymphocytes","Humoral immunity","Contraction of immune responses","Immune responses · Key Concepts","Hypersensitivity reactions","Immediate hypersensitivity","Mast cell activation","Immediate hypersensitivity · Mediators and clinical manifestations","Antibody-mediated hypersensitivity","Immune complex disease","Antibodies and immune complexes · Key Concepts","T cell–mediated hypersensitivity","Autoimmunity","Immunologic tolerance","Peripheral tolerance","Mechanisms of autoimmunity","Genetic and environmental factors in autoimmunity","Systemic lupus erythematosus","SLE · Autoantibodies","SLE · Pathogenesis","SLE · Morphology and clinical features","Chronic discoid lupus erythematosus","Subacute cutaneous lupus erythematosus","Drug-induced lupus","SLE · Key Concepts","Sjögren syndrome","Systemic sclerosis","Systemic sclerosis · Morphology and clinical features","Mixed connective tissue disease","","IgG4-related disease","Transplant rejection","Renal allograft rejection","Graft survival","Hematopoietic stem cell transplantation","Graft-versus-host disease","Transplant rejection · Key Concepts","Immunodeficiency disorders","Defects in innate immunity","Severe combined immunodeficiency","X-linked agammaglobulinemia","DiGeorge syndrome","Hyper-IgM syndrome","Common variable immunodeficiency","Selective IgA deficiency","X-linked lymphoproliferative disease","","Wiskott-Aldrich syndrome","Ataxia-telangiectasia","Primary immunodeficiencies · Key Concepts","Secondary immunodeficiencies","HIV infection and AIDS","HIV · Structure and properties","HIV · Cell entry and replication","HIV · Mechanisms of immunodeficiency","HIV · Effects on the immune system","HIV · Natural history","HIV infection · Clinical features","HIV · Opportunistic infections","HIV · Associated tumors","HIV infection · Other manifestations","HIV · Treatment and prevention","Amyloidosis","Amyloidosis · Pathogenesis and classification","Amyloidosis · Clinical forms","Amyloidosis · Morphology","Amyloidosis · Clinical features","Tumor nomenclature","Differentiation and anaplasia","Metaplasia and dysplasia","Local invasion","Metastasis","Benign and malignant tumors · Key Concepts","Cancer epidemiology","Environmental factors","Age and predisposition","Molecular basis of cancer","Hallmarks of cancer","Oncogenes","Growth factors and receptors","RAS signaling","Nonreceptor tyrosine kinases","Transcription factors","Cell cycle control","Oncogenes · Key Concepts","Tumor suppressor genes","RB","TP53","Other tumor suppressors","Metabolic alterations","Tumor metabolism","Evasion of cell death","Replicative immortality","Angiogenesis","Invasion and metastasis","Vascular dissemination","Immune evasion","Cancer-enabling inflammation","Genomic instability","Chromosomal alterations in cancer","Insertions, deletions and amplification","Genetic lesions in cancer · Key Concepts","Cancer epigenetics","Noncoding RNAs and cancer","Multistep carcinogenesis","Chemical carcinogenesis","Direct-acting and indirect-acting carcinogens","Ultraviolet radiation","Ionizing radiation","Radiation carcinogenesis · Key Concepts","HTLV-1","Oncogenic DNA viruses","Human papillomavirus","Epstein-Barr virus","Hepatitis B and C viruses","Helicobacter pylori","Microbial carcinogenesis · Key Concepts","Clinical manifestations of cancer","Grading and staging","Clinical aspects of tumors · Key Concepts","Laboratory diagnosis of cancer","Molecular diagnostics","Genomic profiling","Molecular diagnostics","Principles of infection","Routes of entry","Dissemination","Transmission","Microbiome","Host defenses","Immune evasion","Susceptibility to infection","Mechanisms of microbial injury","Bacterial virulence","Inflammatory responses to infection","Sexually transmitted infections","Viral infections","COVID-19","Measles","Mumps","Poliomyelitis","West Nile virus","Viral hemorrhagic fevers","Zika virus","Dengue","Mpox","Herpes simplex virus","Varicella-zoster virus","Cytomegalovirus","Infectious mononucleosis","Staphylococcal infections","Streptococcal infections","Enterococci","Streptococcal and enterococcal infections","Diphtheria","Listeriosis","Anthrax","Nocardiosis","Neisserial infections","Pertussis","Pseudomonas infections","Plague","Chancroid","Granuloma inguinale","Tuberculosis","Tuberculosis · Pathogenesis","Tuberculosis · Clinical features","Tuberculosis · Morphology","Nontuberculous mycobacteria","Leprosy","Syphilis","Syphilis · Morphology","Lyme disease","Anaerobic abscesses","Clostridial infections","Chlamydial infections","Rickettsial infections","Fungal infections","Candidiasis","Cryptococcosis","Pneumocystis","Aspergillosis","Mucormycosis","Histoplasmosis","Blastomycosis","Coccidioidomycosis","Malaria","Babesiosis","Leishmaniasis","African trypanosomiasis","Chagas disease","Toxoplasmosis","Strongyloidiasis","Ascariasis","Enterobiasis","Taenia","Echinococcosis","Trichinellosis","Schistosomiasis","Filariasis","Onchocerciasis","","Health disparities","Climate change","Principles of toxicity","Air pollution","Particulate matter","Carbon monoxide","Indoor air pollution","Air pollution · Key Concepts","Lead","Mercury","Arsenic","Cadmium","Metal toxicity · Key Concepts","Occupational hazards","Tobacco","Ethanol exposure","Tobacco · Key Concepts","Alcohol","Health effects of alcohol","Adverse drug reactions","Menopausal hormone therapy","Oral contraceptives","Acetaminophen","Salicylates","Substance use disorders","Cocaine","Opioids","Methamphetamine","Marijuana","Other drugs","Drug injury · Key Concepts","Mechanical trauma","Thermal burns","Hyperthermia","Hypothermia","Electrical injury","Ionizing radiation","Radiation injury","Radiation-induced carcinogenesis","Malnutrition","Severe acute malnutrition","Marasmus","Kwashiorkor","Secondary malnutrition","Anorexia nervosa","Bulimia","Vitamins","Vitamin A","Vitamin D","Vitamin D deficiency","Vitamin C","Nutritional disorders · Key Concepts","Obesity","Energy homeostasis","Gut hormones and adipose tissue","Obesity · Microbiome and clinical consequences","Diet and cancer","Diet and cardiovascular disease","Congenital anomalies","Causes of malformations","Mechanisms of malformations","Prematurity","Fetal growth restriction","Neonatal respiratory distress syndrome","Necrotizing enterocolitis","Perinatal infections","Fetal hydrops","Nonimmune hydrops","Inborn errors of metabolism","Phenylketonuria","Galactosemia","Cystic fibrosis","Cystic fibrosis · Morphology","Cystic fibrosis · Clinical features","Cystic fibrosis · Diagnosis and management","Sudden infant death syndrome","Sudden infant death syndrome · Pathogenesis","","Benign tumors of childhood","Hemangiomas and vascular malformations","Fibrous tumors of childhood","Teratoma","Childhood cancers","Neuroblastoma","Neuroblastoma · Risk factors and staging","Neuroblastoma · Staging","Wilms tumor","","Blood vessel structure and function","Vascular anomalies","Endothelial cells","Vascular smooth muscle and intimal thickening","Hypertension","Secondary hypertension and malignant hypertension","Blood pressure regulation","Mechanisms of hypertension","Hypertensive vascular disease","Arteriosclerosis","Atherosclerosis","Atherosclerosis · Risk factors","Atherosclerosis · Pathogenesis","Atherosclerosis · Plaque morphology","Atherosclerosis · Stenosis and plaque disruption","Atherosclerosis · Thrombosis and vascular complications","Aneurysms","Abdominal aortic aneurysm","Thoracic aortic aneurysm","Aortic dissection","Aneurysms and dissection · Key Concepts","Vasculitis","Infectious vasculitis","Noninfectious vasculitis","Large vessel vasculitis","Giant cell (temporal) arteritis","Takayasu arteritis","Medium vessel vasculitis","Thromboangiitis obliterans (Buerger disease)","Polyarteritis nodosa (PAN)","Kawasaki disease","Small vessel vasculitis","ANCA-associated vasculitis","Microscopic polyangiitis (MPA)","Granulomatosis with polyangiitis (GPA)","Eosinophilic granulomatosis with polyangiitis (EGPA)","Behçet syndrome","Vasculitis · Key Concepts","Raynaud phenomenon","Myocardial vasospasm","Varicose veins","Thrombophlebitis and phlebothrombosis","Vena caval syndromes","Lymphangitis and lymphedema","Vascular tumors","Vascular ectasias","Hemangiomas","Pyogenic granuloma","Lymphangiomas","Glomus tumor","Bacillary angiomatosis","Kaposi sarcoma","Hemangioendothelioma","Angiosarcoma","Vascular tumors · Key Concepts","Vascular intervention","Endovascular stenting","Vascular grafts","Cardiac structure","Heart valves","Conduction system","Coronary circulation","Aging heart","Cardiac pathophysiology","Heart failure","Cardiac hypertrophy","Left-sided heart failure","Right-sided heart failure","Heart failure · Key Concepts","Congenital heart disease","Causes of congenital heart disease","Shunts","Atrial septal defect","Patent foramen ovale","Ventricular septal defect","Patent ductus arteriosus","Tetralogy of Fallot","Transposition of the great arteries","Tricuspid atresia","Coarctation of the aorta","Pulmonary stenosis and atresia","Aortic stenosis and atresia","Congenital heart disease · Key Concepts","Ischemic heart disease","Coronary stenosis","Angina pectoris","Myocardial infarction","Myocardial infarction · Pathogenesis","Myocardial infarction · Distribution","Myocardial infarction · Morphology","Reperfusion injury","Myocardial infarction · Clinical features","Myocardial infarction · Complications","Chronic ischemic heart disease","Ischemic heart disease · Key Concepts","Arrhythmias","Sudden cardiac death","Systemic hypertensive heart disease","Cor pulmonale","Hypertensive heart disease · Key Concepts","Valvular heart disease","Calcific aortic stenosis","Bicuspid aortic valve","Mitral annular calcification","Mitral valve prolapse","Rheumatic fever and rheumatic heart disease","Infective endocarditis","Nonbacterial thrombotic endocarditis","Libman-Sacks endocarditis","Carcinoid heart disease","Prosthetic valves","Valvular disease · Key Concepts","Cardiomyopathies","Dilated cardiomyopathy","Arrhythmogenic cardiomyopathy","Hypertrophic cardiomyopathy","Restrictive cardiomyopathy","Endomyocardial fibrosis","Loeffler endomyocarditis","Endocardial fibroelastosis","Cardiac amyloidosis","Myocarditis","Drug and radiation injury","Cardiomyopathies · Key Concepts","Pericardial effusion","Pericarditis","Myxoma","Papillary fibroelastoma","Rhabdomyoma","Cardiac metastases","Cardiac transplantation","Cardiac devices","Hematopoiesis","Bone marrow","Leukopenia","Neutropenia","Leukocytosis","Reactive lymphoid tissue","Acute lymphadenitis","Chronic lymphadenitis","Sinus histiocytosis","Hemophagocytic lymphohistiocytosis","Neoplastic proliferations of white cells","Classification of lymphoid neoplasms","Lymphoblastic leukemia/lymphoma","Chronic lymphocytic leukemia / Small lymphocytic lymphoma","Follicular lymphoma","Diffuse large B-cell lymphoma","Burkitt lymphoma","Mantle cell lymphoma","Marginal zone lymphoma","Hairy cell leukemia","B-cell neoplasms · Key Concepts","Peripheral T-cell lymphoma, NOS","Nodal T-follicular helper cell lymphoma","Anaplastic large-cell lymphoma","Adult T-cell leukemia/lymphoma","Mycosis fungoides and Sézary syndrome","Large granular lymphocytic leukemia","Extranodal NK/T-cell lymphoma","T-cell neoplasms · Key Concepts","Plasma cell neoplasms","Multiple myeloma","Smoldering myeloma","Solitary plasmacytoma","Monoclonal gammopathy of undetermined significance","Lymphoplasmacytic lymphoma","Plasma cell disorders · Key Concepts","Hodgkin lymphoma","Reed-Sternberg cells and histologic subtypes","Hodgkin lymphoma · Clinical features","Lymphoid neoplasms · Pathogenesis","Myeloid neoplasms","Clonal hematopoiesis","Acute myeloid leukemia","Myelodysplastic neoplasms","Myeloproliferative neoplasms","Chronic myeloid leukemia","Polycythemia vera","Essential thrombocythemia","Primary myelofibrosis","Myeloid neoplasms · Key Concepts","Langerhans cell histiocytosis","Spleen","Splenomegaly","Acute splenitis","Congestive splenomegaly","Splenic infarction","","","","Thymus","Thymic hyperplasia","Thymoma","Thymic carcinoma","Thymic tumors · Clinical features","Anemia","Acute blood loss","Chronic blood loss","Hemolytic anemias","Hereditary spherocytosis","G6PD deficiency","Sickle cell disease","Sickle cell disease · Clinical features","Thalassemia","β-Thalassemia","α-Thalassemia","Paroxysmal nocturnal hemoglobinuria","Immune hemolytic anemia","Cold agglutinin disease","Cold hemolysin disease","Mechanical hemolysis","Hemolytic anemias · Key Concepts","Megaloblastic anemias","Vitamin B12 deficiency","Folate deficiency","Iron metabolism","Iron deficiency anemia","Anemia of chronic disease","Aplastic anemia","Pure red cell aplasia","Myelophthisic anemia","Anemias · Key Concepts","Polycythemia","Hemostasis","Vessel wall abnormalities","Thrombocytopenia","Immune thrombocytopenia","Acute immune thrombocytopenia","Drug-induced thrombocytopenia","Heparin-induced thrombocytopenia","HIV-associated thrombocytopenia","Thrombotic microangiopathies","Hemolytic uremic syndrome","Platelet function disorders","Coagulation factor deficiencies","Von Willebrand disease","Hemophilia A","Hemophilia B","Disseminated intravascular coagulation","Bleeding disorders · Key Concepts","Transfusion reactions","Congenital anomalies","Atelectasis","Pulmonary edema","Acute lung injury and ARDS","Obstructive and restrictive lung diseases","Obstructive lung diseases","Chronic obstructive pulmonary disease","Emphysema","Chronic bronchitis","COPD","Other forms of emphysema","Asthma","Asthma · Pathogenesis","Asthma · Morphology and clinical features","Bronchiectasis","Interstitial lung diseases","Idiopathic pulmonary fibrosis","Nonspecific interstitial pneumonia","Cryptogenic organizing pneumonia","","Chronic interstitial lung disease · Key Concepts","Pneumoconioses","Coal workers’ pneumoconiosis","Silicosis","Asbestosis","Pneumoconioses · Key Concepts","Drug and radiation injury","Sarcoidosis","Hypersensitivity pneumonitis","Pulmonary eosinophilia","Desquamative interstitial pneumonia","Respiratory bronchiolitis–associated interstitial lung disease","Pulmonary Langerhans cell histiocytosis","Pulmonary alveolar proteinosis","Surfactant dysfunction","Pulmonary embolism","Pulmonary hypertension","Pulmonary hemorrhage syndromes","Goodpasture syndrome","Idiopathic pulmonary hemosiderosis","Granulomatosis with polyangiitis","Pulmonary infections","Community-acquired bacterial pneumonia","Pneumonia syndromes","Community-acquired pneumonia · Pathogens","Moraxella catarrhalis","Staphylococcus aureus","Klebsiella pneumoniae","Pseudomonas aeruginosa","Legionella pneumophila","Mycoplasma pneumoniae","Bacterial pneumonia","Community-acquired viral pneumonia","Influenza","Human coronaviruses","Hospital-acquired pneumonia","Pneumonia · Key Concepts","Aspiration pneumonia","Lung abscess","Pneumonia in immunocompromised hosts","Lung transplantation","Lung carcinoma","Lung carcinoma · Molecular pathogenesis","Adenocarcinoma","Classification of lung tumors","Adenocarcinoma","Squamous cell carcinoma","Small cell carcinoma","Large cell carcinoma","Spread of lung carcinoma","Lung carcinoma · TNM","Lung carcinoma · Therapy","Paraneoplastic syndromes","Lung carcinoma · Key Concepts","Carcinoid tumors","Other pulmonary tumors","Lymphangioleiomyomatosis","Metastatic tumors","Pleural effusion","Pneumothorax","Pleural tumors","Solitary fibrous tumor","Mesothelioma"];
+const bookCards={
+3821013490:1,523781444:2,800638582:3,2571128085:3,4282890640:3,1520591671:4,
+1875412381:4,3614585323:5,2698372310:5,655660377:5,2227682354:6,1910178362:7,
+683487161:7,111008635:8,2398838271:8,1584298331:9,3163591645:9,450718053:10,
+1405049805:10,342193181:11,2595168208:12,2405280438:13,2993522742:13,3090033746:14,
+3372861400:15,1605649222:15,2433430808:16,273080335:17,933451800:17,1875165350:18,
+747814879:19,1759103889:19,2392611318:19,1841522333:19,3520449110:20,803473540:20,
+387934996:21,1694230704:21,3283622662:21,4085902092:21,2466621946:22,691929534:22,
+4217663169:22,3395530567:23,3804510731:23,181386281:23,2988445362:24,2553930969:25,
+3478646122:25,114925768:25,2242705496:26,1829540697:26,2693377180:26,3855817516:27,
+1416210271:27,2765418557:27,4238779999:27,2140403800:28,3100154975:29,2860383860:29,
+2648958245:[29,"k"],2663199494:30,2852908750:30,2574316645:30,2998807353:[30,"k"],2947009665:31,
+2175074450:31,4163684808:[31,"m"],3322215738:[31,"m"],2095781728:32,2547533197:33,544443205:33,
+1176265712:[33,"m"],3869571117:[33,"m"],1211536538:34,3535555329:[34,"m"],4042108290:[34,"m"],1195755669:[34,"m"],
+3997347922:[35,"k"],868865691:36,1470917700:36,523983465:36,4131110015:[37,"m"],1564981289:[37,"m"],
+1721418425:37,1716500104:38,1472724804:38,1644460678:38,2645808219:39,1339432046:39,
+4279660612:40,2117425071:[40,"k"],3248518093:41,2111593544:41,1140849102:42,233443524:43,
+254918887:[44,"k"],2978424250:45,3364786213:45,1370440620:46,1688192159:46,3916509697:46,
+3142743937:47,3383374848:47,2545361123:48,388530986:48,168599309:48,801346275:48,
+798198815:49,299092828:[50,"k"],426656207:51,4090636283:51,277561900:52,2068510902:52,
+1403543684:53,1302565122:53,808561885:[54,"k"],317214554:55,1798935845:55,625499150:55,
+2964923704:55,2573633571:56,3565561475:56,1834853108:57,907366752:57,3596160431:57,
+447303971:58,1413898454:58,1193995030:[59,"k"],1892933543:60,516749257:61,2598918056:61,
+749237828:62,2396951413:62,1102817939:63,2237006603:64,826757433:65,3042064121:66,
+2257655064:66,4277290145:67,1056290450:68,1037794995:[68,"m"],2835212594:69,3691739341:[70,"k"],
+2539972372:71,952282333:71,3149614986:72,52361462:72,671642671:72,4285176890:72,
+3348943933:72,2032261798:[73,"k"],575990857:74,3726603842:75,33860702:75,4167033742:75,
+3824977022:75,1264222603:76,2953927951:77,1472902616:77,1824161484:[77,"k"],966812158:78,
+3348359431:79,3476859401:79,3085323363:79,1645799051:80,1003494399:[81,"k"],3509260498:82,
+1948957228:82,2622257396:82,3882277548:82,3616999073:83,3362598524:83,1572631050:[84,"k"],
+604059636:85,3837187924:86,2493289950:86,1447771913:86,2330515535:87,4039267829:87,
+1203271841:87,3483117089:88,984518636:88,4078980946:89,3281776180:90,450787043:90,
+2704823138:91,3391816303:91,62037864:[91,"k"],3980001189:92,2832107002:93,4088866104:[93,"b",[[1,0,830,94]],["11","0",0],983683310,{"Q0073":1,"e4":1}],
+3656118312:94,1228662697:94,4195016788:94,3330216022:94,2429745403:95,3666411225:95,
+2646190767:95,355691836:96,1484010818:97,440025600:98,3326151089:98,3801697294:98,
+865231951:[98,"b",[[1,0,591,99]],["","1",1],475815812,{"e3":1}],2769987960:100,3030642659:101,3027184093:[101,"k"],29203416:102,3848922207:103,
+227879588:104,2686293369:105,2917785017:106,3518640919:106,2513516559:106,1050902831:[106,"k"],
+3803400601:107,2129709729:107,1526030738:107,1497999565:108,3881296553:108,3715450353:108,
+3144864301:108,1734288429:109,445636478:109,3360359085:110,316858930:111,1558305248:[111,"m"],
+3726154043:[111,"m"],1742178266:[112,"k"],870989866:113,2577388859:113,1533249876:113,116789327:[113,"k"],
+2345953794:114,3386578200:114,1652655621:115,2869168313:115,3041512339:115,1017462631:115,
+1600898762:[115,"k"],2857025473:116,3293773708:116,255142662:116,1492420527:117,2680260209:118,
+4270061916:118,1082016668:118,193354700:[118,"k"],1065509141:119,3895800188:119,191584136:120,
+3622561471:121,1505303681:[122,"k"],3292346047:123,3219056796:123,3367892333:123,2495813833:124,
+996706283:124,1837730607:124,1123726868:125,2716981967:[125,"m"],2061307106:[125,"c"],636140677:[125,"k"],
+3390278791:126,1021479822:[126,"m"],2307289254:127,790156291:127,2028168656:128,4288573426:128,
+1111775554:128,159691786:[128,"k"],4261408572:129,4005659187:129,3258909330:129,1685093706:129,
+1154330316:130,3544487110:130,3772186392:[131,"k"],3537349083:132,13260383:132,1733987369:132,
+2749885591:133,4266896954:133,1359096595:133,4153210145:134,3031644765:134,2068711282:134,
+3399144899:134,953644223:135,2162135138:[136,"b",[[1,0,574,137]],["","",0],351367465],2099586432:137,4024815633:137,2623839576:[138,"m"],
+183688271:[138,"m"],3465759019:138,1423542114:[139,"c"],34542469:139,4130294025:[140,"k"],313161020:141,
+4146070081:142,3139136645:143,3387102953:143,1227167642:144,1458099861:145,4220019707:146,
+4054325816:146,824034074:147,916647075:[148,"k"],471018132:149,1443831066:[149,"m"],1600848894:[149,"m"],
+4147490320:149,386612883:[149,"k"],1467946545:150,2460557629:151,3396835410:151,3941129831:151,
+1939905479:151,3759280624:151,1429380311:152,2984223574:152,2217403299:[152,"m"],637249911:[152,"c"],
+3942160968:[152,"k"],1186792102:153,2607472906:153,393011259:153,3354812618:154,3612680723:154,
+3095190115:154,352510223:155,1146076714:155,2918219169:156,2418048468:156,2354453475:156,
+2154987137:157,3376052314:158,233814385:158,942468445:[159,"k"],3610985698:160,2237058757:160,
+2223457568:161,381574798:161,2205512277:161,2216092932:161,3015125017:162,1022323228:[162,"p"],
+727254918:[162,"m"],3033786536:[162,"c"],3868871013:163,4217911770:163,2455280194:163,3926116304:163,
+988701808:[164,"k"],1496823857:[165,"k"],3795428551:166,698610831:166,4076957665:166,3892387895:167,
+4228413886:167,3473665611:167,4095906759:167,1143602743:[167,"k"],3611587558:168,1996592892:168,
+941062765:168,4030259333:168,1066816729:169,341196645:170,355868402:[170,"m"],2022639507:[170,"c",[[1,0,606,171]],["","",0],3735474582,{"e2":1}],
+1686639785:[171,"m"],4287579587:171,2561747949:172,4245887271:172,2049305133:[172,"m"],1270144527:172,
+997474505:[172,"c"],1665222999:173,4193041055:[173,"m"],3115973676:[173,"c"],3612202588:[174,"k"],27232060:175,
+3801725234:175,111523515:[175,"k"],1180322053:176,651978924:177,2653452466:178,1401925757:178,
+2056518210:179,3340659656:179,2579295383:180,1372694179:180,3402762979:181,3235789391:181,
+1862488836:181,3954621538:181,803386897:182,3316112638:182,1583972776:182,2353414775:182,
+1893303492:[183,"b",[[1,0,716,184]],["0","000",0],3532811538],2247673211:184,1393572548:184,1146654168:[185,"k"],3504534890:186,599918209:186,
+3416539050:[186,"b",[[1,0,530,187]],["","",0],1401871693,{"e2":1}],1732259845:187,250640168:187,727835692:187,1058771813:188,2439198858:[188,"bc"],
+2933794576:188,1927362596:[188,"p"],2579071476:189,2813980125:[190,"k"],3131864926:191,2921330025:192,
+3637689536:192,2254405071:193,2074785715:193,3521042782:193,197128000:193,2394991710:193,
+224331529:[193,"k"],1138366390:194,3216450606:194,3434413870:195,2057336611:195,602713260:195,
+1779804507:[195,"k"],1707204489:196,4259383281:196,1871062409:196,2951217333:197,1700967094:197,
+2174397188:198,3663695206:198,1138546384:198,2860515405:199,925932430:199,4235081185:200,
+4112593676:200,2983989353:200,3947071012:201,993621086:201,3336126650:201,1951939368:202,
+3330188266:203,2166215274:203,2088965787:203,4061035133:204,2117716382:204,4039584138:205,
+4206415070:206,3586691404:207,1872136441:207,630938469:207,1687430427:208,3541149121:208,
+519001317:209,1806313445:210,1691862326:211,3376588852:211,1049525846:212,1087904216:212,
+2542762732:213,3005839490:213,2222514310:214,1399343250:215,3333164413:[216,"b",[[1,0,901,217]],["","",0],874825426],2613779315:217,
+705517559:217,2483536710:218,1288522643:218,266814991:218,202484526:218,141208815:218,
+2177484291:219,2338371974:219,1539286821:219,964476295:220,4227275535:220,180428379:221,
+1791556818:221,2523208772:[222,"b",[[1,0,498,223]],["1","",0],1391474800,{"e3":1}],3167089823:223,1018833743:224,3893752754:[225,"k"],1633414261:225,
+2587510686:226,4057713784:226,561813419:227,4255741207:227,2408719521:227,3823638591:228,
+1129095422:228,478457629:228,726930678:229,1187405147:229,3094448438:229,3768499012:229,
+2693173476:229,367311516:229,2001225026:[229,"k"],2871142726:230,2357963106:230,1683796367:230,
+2302608013:230,2415229226:231,3528908955:231,3818637172:[231,"m"],2125683825:231,728644450:[232,"k"],
+3042283234:233,535066995:233,643163146:233,3170110515:233,1143973044:233,3896662145:[233,"k"],
+3139199888:233,3968445936:234,3922642261:235,1352696603:235,1567971403:235,3046220129:236,
+57271427:236,3687153204:236,37715904:236,15965614:237,4278082896:237,2794377037:237,
+2104536605:237,2484121539:238,1728872671:238,487527340:238,4135429794:[238,"k"],2896461669:238,
+1804736847:239,2868603646:240,1892782666:240,2853472858:240,161663989:240,383805237:[241,"p"],
+2442263601:241,3952742515:241,426046286:241,616073409:241,1162394923:[242,"m"],2591506220:[242,"m"],
+4095214838:[242,"m"],2774874854:[242,"c"],1399783077:242,2703303911:[243,"b",[[1,0,774,244]],["","",0],131119804],3847062813:245,1618478127:[246,"k"],
+3858349525:247,1845954016:[247,"p"],4073686891:[247,"m"],2267782519:[247,"c"],586527012:247,3484936411:[247,"k"],
+1210719695:[248,"bbp"],1284323318:248,2265502454:[248,"m"],3520345877:[249,"m"],4056959799:[249,"m"],3306852639:[249,"c"],
+2776711368:249,929576040:[249,"k"],1578862071:250,794583572:251,323688955:252,758769502:253,
+949937231:253,2654178811:[254,"m"],2787050230:[254,"m"],3090303355:[254,"m"],3745096378:255,2568524067:255,
+1040936152:256,257408511:257,2805247501:257,1463532947:[258,"k"],1376168658:259,3562581482:259,
+3421349579:260,3707414338:260,1977758874:261,102857903:261,540674653:261,1360696863:261,
+4181639853:262,3709228886:262,123396201:[262,"b",[[1,0,608,263]],["","1",1],836568526,{"e2":1}],1736886684:263,3313371776:264,276276125:[264,"b",[[1,0,954,265]],["","",0],2628899415,{"Q0282":1}],
+1370593287:265,3953205861:266,497772145:267,3337709865:268,1395084146:269,3623454533:270,
+56881216:[271,"k"],512151057:272,831723443:273,2063137171:273,1993598886:273,2585259198:273,
+2696424097:274,3425252232:274,3833012313:275,500870773:275,2888129330:275,2731947542:275,
+2946493351:276,3462242144:276,3827033159:276,2144225275:277,1892140460:277,865061936:277,
+1926332559:277,2996490421:277,1110874729:278,3418845007:278,3749774058:279,1689200949:279,
+3600495342:279,2727671252:279,2352277401:279,1949634486:279,1166296971:280,3035271512:280,
+2681334386:280,2207327822:281,1869036050:281,1214355893:281,2134592642:282,3151546763:282,
+321160870:283,736226272:283,1100966952:[283,"m"],3123718720:[283,"m"],3427947891:[283,"k"],686812347:284,
+2501087023:284,1431758895:284,3045144425:284,4038947373:[285,"p"],1186034842:[285,"p"],213978364:[285,"p"],
+2991273623:[286,"p"],1922038229:[286,"p"],2975402259:[286,"p"],1652235350:[286,"p"],3315514777:[287,"m"],1358097482:[287,"m"],
+1077536084:[287,"m"],1230853703:[287,"m"],2934539110:[288,"c"],2114822418:288,3412319760:[288,"k"],4017724157:289,
+1759557379:289,3029667274:289,1531542295:289,2418866542:290,1982039421:290,4133181815:290,
+3005518535:290,3187610426:291,2226198564:291,1695062561:292,3942605968:293,3265108513:293,
+3040964334:293,2737891160:293,4082330708:[294,"k"],320073814:295,868239966:295,2708687898:295,
+2179898909:296,3611425151:296,2907238718:297,3048712476:297,4183882321:297,2312012877:[297,"k"],
+3648138817:298,1914485684:298,3307491989:298,300296761:298,2883160974:299,3039018715:299,
+44284008:300,1385410982:300,1348805704:300,1489311732:301,314477361:301,3319255420:301,
+2635208960:302,3826424245:302,214937046:[302,"b",[[1,0,865,303]],["1","01",-2],3492075451],1456356137:303,853656921:[303,"b",[[1,0,995,304]],["","1",1],2934895121],3818894613:304,
+4175053042:304,3632933306:305,599833156:305,3333689641:[306,"k"],2815574812:307,2323008539:307,
+993718061:307,487541431:308,3694364367:308,559256875:[308,"k"],1198190643:309,3944650089:309,
+274754972:309,4113855543:309,360336536:309,3985411424:309,3534915501:[309,"k"],2927734908:310,
+646441951:310,577095129:310,847493107:310,2939144302:310,3934680479:[310,"k"],1239519942:311,
+2299471138:311,3788300785:311,4145456900:311,4030767148:312,4086224815:312,2018875433:312,
+1636722287:[312,"k"],1213692087:313,3319069074:313,1645079965:313,678387388:313,1066091015:[313,"k"],
+2828656875:314,4188360562:314,3570240129:[314,"k"],3683339041:315,1226502413:315,282399317:315,
+3885781155:[315,"k"],3049390813:316,3034758575:316,1069005107:316,1890752146:316,2367475701:317,
+369163525:317,1811543707:317,187005241:[317,"k"],2481193526:318,1051378539:318,840812496:318,
+428858078:318,3609600808:318,3250476738:[318,"k"],1087513885:319,1532795124:319,4043234507:320,
+3314085920:320,3799187424:320,3747080524:320,1270906084:320,3781847709:[320,"k"],3895289183:321,
+3177700329:321,3388903324:321,1719735712:321,3181158101:322,497272820:322,1970605148:[323,"k"],
+2311616695:324,1152488438:324,2502695725:324,2135105936:325,1849905698:326,1707978275:326,
+3538875569:327,2536720378:327,2532293897:327,1836436996:327,3787218648:328,4159476561:328,
+1806873853:328,281151628:[328,"k"],3165291622:329,208463640:329,1503958343:330,1385215091:[331,"k"],
+1526873641:332,3678732906:[332,"b",[[1,0,1083,333],[2,0,1652,334]],["","",0],3792823248],3602886556:334,1423251300:[334,"b",[[2,0,1343,335]],["","",0],2736906530],4248081331:335,2256056873:335,
+2098156013:335,1620200882:335,3815194849:336,1863211042:337,3218746191:337,3760816618:[338,"k"],
+2768475167:339,2517423367:339,3674059902:339,142942334:339,821288072:339,2806431693:340,
+1618908521:340,431764590:[341,"k"],201393691:342,235590449:342,1997744708:342,2744089391:342,
+348231650:342,932285626:342,714398704:343,1092906936:343,351515441:343,1656228981:343,
+3204264196:344,775487893:344,504423814:344,1688072216:344,435697424:345,2132981670:[345,"k"],
+2300200462:346,4047380450:347,1855142269:347,1298351727:347,1811739317:348,517645497:348,
+4251559092:[349,"k"],3643471512:[349,"k"],1677523998:350,261538491:350,3387155850:351,559216119:352,
+3103323495:[352,"k"],3654621055:353,1451454219:353,2380295153:353,2634377696:354,2747688613:354,
+1015094383:355,445248311:355,2606378374:355,2335390254:355,4174566878:355,3498173890:356,
+3601827625:[356,"k"],3790871565:356,2135570375:356,2479609331:356,3886648485:357,3338556221:357,
+1098241546:358,1041839883:359,3720919090:359,2933213526:[359,"bp"],656452356:359,3451076634:[359,"bbc"],
+2926260015:359,140769578:359,2121121001:360,1925182395:[360,"p"],2663297180:[360,"m"],1019640786:361,
+929123129:[361,"m"],1025540717:362,4258685242:[362,"b",[[1,0,1233,363]],["","",0],2822390567],371233541:363,3388535673:[363,"m"],2457621887:364,
+1043671640:364,3901435733:[364,"m"],1388853346:365,3144907697:[365,"m"],2184373663:366,2036806762:367,
+503693759:367,3101137676:[367,"m"],3986885671:[367,"c"],2919797218:368,3872739562:368,3201042440:368,
+1602071767:[368,"m"],2930860203:[368,"m"],710860955:369,2316445812:[369,"m"],3637009180:370,2552259749:370,
+3066499520:[370,"m"],632161933:[370,"m"],3582280845:[370,"m"],1491033247:[371,"bp"],946666409:371,3450681876:[371,"m"],
+4189367758:[371,"c"],3220908999:372,1785272636:[372,"p"],2688552090:372,3401932590:[372,"m"],2606898598:[373,"b",[[2,0,1550,374]],["","",0],23303673],
+4267439348:[375,"p"],3627838578:[375,"m"],3772839501:376,35672202:[376,"m"],2077613896:377,891164869:377,
+1705472584:[377,"m"],87685076:378,463102674:[378,"p"],2189164732:[378,"m"],733192604:379,3128094692:[379,"m"],
+3999877038:380,3104909895:380,2470067764:[380,"bp"],1651317162:380,1374171193:381,4064792134:[381,"p"],
+1751732846:[381,"m"],3518563811:[382,"bp"],3498083716:[382,"m"],3446015054:383,3759187306:[383,"m"],2905166086:384,
+4148759062:[384,"m"],1204585186:385,3587236342:[385,"m"],680326667:386,2424173347:[386,"bbp"],3207740545:387,
+713203801:387,3899772924:[388,"c"],2509836436:388,699753865:388,471115046:[389,"m"],2183222309:389,
+3232894366:[389,"m"],3476017544:[389,"m"],2826578629:390,2980419951:390,897978274:[390,"m"],85789796:[391,"bp"],
+1532625279:391,416904705:[391,"m"],1574290239:[391,"m"],2479849949:392,554265927:[392,"p"],3387997738:[392,"c"],
+1346662732:392,3336168346:392,2215584130:[393,"m"],4159649033:[393,"m"],3568098774:[393,"m"],2700262880:394,
+4015545196:[394,"p"],3778652163:[394,"m"],1257496068:395,3840727380:[395,"m"],2132871988:396,693403786:[396,"p"],
+2428908725:396,972825625:[396,"m"],4105738023:397,3668683281:397,1017761082:[397,"m"],987826022:398,
+1211846749:[398,"p"],3485292948:[398,"m"],424685861:399,2101916294:400,175439251:[400,"p"],1165098045:400,
+947968810:[400,"m"],3718636315:[400,"m"],3642343099:401,113660615:[401,"p"],1334038516:[401,"m"],1624731613:402,
+919716106:[403,"bp"],89287153:403,3190841702:[403,"m"],788662284:[404,"bp"],3614004760:[404,"m"],3476249150:405,
+3443354194:[405,"m"],1464812659:406,3839153977:[406,"m"],1132841959:407,958415614:[407,"m"],2530020914:408,
+4159484307:[408,"p"],4199147831:408,2479950369:408,2052785525:[408,"m"],4242441769:409,2091285977:[409,"m"],
+4171466041:[410,"bp"],1644987418:410,17175133:410,2057088897:[410,"m"],1714096121:411,1789654611:[411,"p"],
+3725765243:[411,"m"],1681410914:412,1425273712:[412,"p"],1530224640:[412,"m"],1436006834:413,1087687770:[413,"p"],
+76853868:[413,"m"],3825566061:414,1453774012:[414,"mbb",[[1,0,355,415]],["","",0],116696654],1345525345:416,61516215:417,2384568734:417,
+1565923940:[417,"m",[[1,0,710,418]],["","",0],1300284299,{"Q0443":1,"e3":1}],2229162842:[419,"bp"],14675807:419,4118167456:[419,"m"],991098225:[420,"bp"],1840942882:420,
+3115864840:[420,"m"],2154388523:[420,"m"],3781892334:421,183175460:[421,"m"],674681757:422,3404612155:[422,"m"],
+4106476162:423,630922849:424,3279523510:424,2943867575:424,2769228029:425,1875103362:425,
+3855432988:425,525911454:426,2941633669:426,3104102092:426,1672887029:427,1486990092:427,
+788678709:427,246601175:428,1244334731:429,1033213792:[429,"m"],2914581228:430,1972540983:[431,"k"],
+1041109150:432,213114040:432,1516307351:432,3619397923:[432,"m"],3337840673:433,3159848608:[433,"b",[[1,0,582,434]],["","",0],778115696],
+844114842:434,2249462027:435,3956999275:[436,"k"],2675136759:437,193530329:437,4012971542:437,
+2967646850:438,1281719005:438,1685938878:438,2934950985:438,2911468651:438,1501738999:439,
+385536999:[440,"k"],801711912:441,2532176883:441,1681040554:441,3100416697:442,1186755390:442,
+4245082711:442,1465153536:[442,"k"],1775504727:443,1088024169:443,745931131:444,3337690766:444,
+1348389598:445,4064125447:[445,"b",[[0,87,139,446]],["1","",0],1684175813,{"e2":1}],2182573058:447,4260359711:447,924774666:448,1607270121:449,
+4202077828:449,3785073642:450,721577005:450,661687826:[451,"b",[[1,0,893,452]],["","",0],2703738501,{"e3":1}],2902597216:452,2409371989:[452,"b",[[1,0,775,453]],["","",0],1274448528],
+525860007:[454,"k"],1325012929:455,3881582473:456,1069060211:456,4003480674:456,2264727194:[456,"m"],
+1780697662:457,121959234:458,4038745968:459,1966945532:460,1047503203:460,1152008872:460,
+785853981:460,3838825779:[461,"m"],2422059378:461,3136702700:462,4127865210:462,3132748834:462,
+3539716254:[462,"k"],3291983939:463,4129998539:463,2835281028:463,1375202530:464,3367924067:[464,"b",[[1,0,1063,465]],["1","1",1],2344007703,{"e1":1}],
+1694346213:466,1747399955:467,170555284:[467,"m"],3766290568:468,2353150978:469,3155388971:[470,"b",[[1,0,1293,471]],["","",0],93723974,{"Q0470":1}],
+3383496004:471,3828291968:471,2701240996:471,1379581416:471,3125567986:472,1299171434:472,
+413066447:472,2552498622:473,3333307675:473,2015272775:[473,"m"],2457593761:[473,"m"],1372910402:474,
+1683499420:474,1390912472:474,3643593474:[475,"k"],1856096568:476,3287811791:477,2479015185:477,
+1892792563:477,2038280450:478,709302480:478,1615259604:478,2705892967:479,2630537018:479,
+4063666519:479,1161727851:[479,"k"],566396752:480,2775046602:480,2607914260:480,3076698264:481,
+1084903462:481,4084895259:482,1184577941:482,2103845569:482,411560953:482,4212891728:483,
+2194358166:483,3172115467:483,3116145562:[484,"p"],1802199602:[484,"p"],3482225200:[484,"k"],2267846949:485,
+2293947307:486,3568697083:486,866788839:[487,"bp"],849057922:487,3432482849:[487,"m"],44242084:[487,"c"],
+3808374175:487,3504368499:[487,"k"],281477248:488,3510680825:[488,"m"],1331841964:489,1183412591:489,
+582420308:489,3875337791:490,542003660:490,2891938324:490,192746273:490,987051402:491,
+396456190:[491,"m"],921810098:[491,"c"],2082256380:[491,"k"],2715918849:492,541720281:493,2713249859:493,
+1235944758:493,3679920921:[493,"k"],848722925:494,2444859265:494,3269408231:[494,"k"],2326105277:495,
+968230699:495,2537418709:495,2504848035:495,1645426560:495,2202390788:495,739658200:[496,"m"],
+1289744246:[496,"m"],2227556731:[497,"c"],2694940602:497,699764076:497,1118682591:497,3208627441:498,
+568213667:498,3498838104:498,379726741:[498,"k"],3798729878:499,3404919437:499,532048172:499,
+2832554364:499,2794058236:[500,"bp"],1879202546:[500,"p"],1724134629:500,307944638:[500,"m"],6064967:[500,"k"],
+2405498799:501,241570604:[502,"b",[[1,0,536,503]],["1","",0],328841021],1239370044:504,971374274:505,2698663222:506,278439018:506,
+1486834292:507,4182970533:[507,"m"],521158454:[507,"m"],3669640972:508,826970447:508,728230756:508,
+982008561:508,3745679429:508,3569627402:[509,"c"],3514327447:509,1412812172:509,1959379217:[509,"k"],
+1450074549:510,3398168295:510,2661478441:510,1442471563:510,3048462438:[510,"m"],1962453794:[510,"c"],
+2566898134:[510,"k"],3578964524:511,3141726868:512,3236632627:512,1160077650:512,1303862383:512,
+2892460768:[512,"k"],1874241076:513,3913942224:514,1469749154:514,1424672986:515,3965796107:515,
+260755904:[515,"k"],3007766340:516,314856212:516,3465782396:517,266960224:517,3802581084:518,
+1958972789:518,4098897468:[518,"k"],1604655898:519,287537630:519,2980624307:520,3312843555:[520,"m"],
+1730156800:[520,"k"],1880340505:521,2768697217:522,254635273:522,2292824930:523,3405067567:523,
+1549815317:523,2740124713:523,3617617494:523,4001056795:[524,"p"],2198389591:[524,"p"],2344257930:[524,"p"],
+3479576908:[524,"p"],1627014136:[524,"p"],2068663158:[525,"m"],1403484193:[525,"m"],3368860534:526,3637042176:526,
+3779557383:526,2516825182:527,152054747:[527,"k"],2215530091:[528,"bbp"],3538967846:[528,"p"],3673041822:[528,"p"],
+4003353868:529,1495107653:[529,"m"],1910421185:[529,"c"],2489142022:530,3221134045:[531,"bp"],2157262204:[531,"m"],
+812441912:[531,"c"],3521591366:[532,"k"],4049171493:533,3628078147:534,1488623614:[535,"b",[[2,0,1063,536]],["00","0",0],3803543822],2925903154:[537,"bbp"],
+3727464123:[537,"m"],2155200676:[537,"c",[[1,0,722,538]],["1","1110",-2],3106188196,{"e2":1}],2961948721:[538,"m"],3248742444:[538,"c",[[1,0,896,539],[2,0,1167,540]],["1","02",-3],3133285682],4045740524:[540,"p"],2698295967:[540,"m"],
+1734026111:[540,"c",[[1,0,635,541]],["","",0],3677299505,{"Q0537":1,"e1":1}],1003061241:[541,"m"],2549684211:[541,"c",[[1,0,722,542]],["","0111",-2],1286999383,{"e2":1}],805692088:[542,"m"],2940810235:[542,"c",[[1,0,715,543]],["x1","00",0],2391580932,{"e3":1}],3300213490:543,
+245256528:544,4240903288:545,4193340041:[545,"m"],794354715:[545,"cbp",[[1,0,382,546]],["","0111111",1],453462631,{"Q0545":1,"Q0547":1,"e2":1}],3957819463:[546,"m"],3864631224:[546,"c",[[1,0,584,547],[2,0,1633,548]],["","110000111",-2],2024445326,{"e3":1}],
+1796041459:548,1648958284:[549,"k"],1080588326:550,2201732561:551,2946653466:[552,"bc"],4203221223:553,
+2996231628:554,4089279615:555,1695705480:556,3429418524:556,4178538972:557,2411323050:[558,"b",[[2,0,2369,559]],["","",0],4202367818],
+4291927244:[560,"b",[[1,0,1093,561]],["","",0],2312341036],846957216:562,2169559427:[562,"m"],192492293:563,1617591542:563,540415669:[563,"p"],
+1571407562:[563,"m"],2790082487:[563,"c",[[1,0,898,564]],["","",0],3970116061,{"e3":1}],4047330320:565,3314723274:[565,"m"],289823386:[566,"k"],1471928564:567,
+2893683627:568,1722152181:569,2523887858:570,569053114:570,2477310542:571,841884262:572,
+3070890075:573,1283037986:574,1534918629:574,3891102286:575,367786228:576,4040357188:576,
+3696341374:577,46221977:577,714506747:[577,"b",[[2,117,1890,578]],["","",0],975713159],3977776195:[578,"m"],2402535145:[578,"c"],3489707284:578,
+2194488441:579,2228462568:[579,"m"],141555406:[579,"c"],126626558:[580,"k"],3427670173:581,859922122:581,
+1197539757:[582,"p"],481769581:582,2728249893:582,2708265530:582,4002210479:[583,"c"],1374679947:[583,"c"],
+3952301976:584,2567780737:[584,"m"],1947851213:[584,"c",[[1,0,1116,585],[1,270,1575,586]],["22","12",-3],3704479428,{"e2":2}],2679322308:[586,"m"],881178326:[586,"c",[[1,0,1166,587]],["11","",0],3497863462,{"e3":1}],2060451557:587,
+896164081:588,2708688985:[588,"m"],3300232383:[588,"c",[[1,0,1137,589]],["01","1",1],746947780,{"e2":1}],639102614:589,1548851561:590,664902855:591,
+793010159:[591,"m"],1320025807:[591,"c"],215615018:[592,"b",[[1,0,937,593]],["","1",1],3531114262],1048264474:593,1561316518:[594,"k"],1124423779:595,
+3169023214:595,3469071637:[596,"p"],4011433953:[596,"p"],2823954879:[596,"p"],906154287:597,29284376:598,
+4142027981:[599,"p"],2752760852:[599,"p"],751149678:[599,"p"],4124477148:[599,"p"],148891221:[600,"p"],3625411938:[600,"m"],
+2557127903:[601,"m"],1655707424:[601,"m",[[2,0,1383,602]],["","1",1],3178389738],2253481768:[602,"m"],391349395:[602,"m"],2252518515:[603,"c"],1925360354:[603,"c"],
+1269486031:604,853186839:604,995098610:604,2524283146:605,1259218920:[605,"m"],2396261100:[606,"k"],
+2193159608:607,474544446:607,2402269112:607,568026793:608,1896432404:[608,"k"],29188122:609,
+3364210248:[609,"m"],2608958292:610,47646058:[610,"m"],1620945469:[611,"k"],1488713741:612,2602746716:612,
+1779073603:613,1998826696:613,330972356:[613,"m"],12281155:[613,"c",[[1,0,1240,614]],["1","",0],1632720432,{"e3":1}],325507226:[614,"b",[[1,0,472,615]],["","",0],2080778367],567561334:616,
+3698229562:[616,"m"],2564148315:[616,"c"],1128958959:617,3763754462:617,900614385:[617,"m"],2939463045:[617,"m"],
+609815715:[617,"c"],3198968436:617,3367036495:618,2584628208:618,1551572588:[618,"m"],542809277:[618,"c"],
+1547379063:618,2371313218:619,3216683012:620,674090200:621,1746751439:621,3458248004:[621,"m"],
+3274446787:622,1675074990:622,393282131:[623,"k"],1018801328:624,2170801060:625,809877327:[625,"m"],
+4213793618:[625,"c"],579479044:626,3073497253:627,2880921466:627,4080725987:[627,"m"],2871579951:[627,"c"],
+684601953:628,599379563:[629,"b",[[1,0,814,630],[2,0,1727,631]],["","",0],1052907657],112412903:632,1413003869:[632,"m"],2041481488:633,1252416467:633,
+1024140456:633,741512569:[633,"m"],2625503084:[633,"c"],1131738933:634,2262820312:[635,"k"],3042489028:636,
+2988476143:637,3514776175:637,3902827630:637,3929803993:637,472827810:638,3151167969:[638,"m",[[1,255,1480,639]],["","",0],1985711799,{"e3":1}],
+3856569147:[639,"m",[[1,0,479,640]],["","11",1],1424025239,{"e2":1}],38031052:[640,"m"],3401474413:641,73374007:642,1511601441:642,2809922234:643,
+2236924131:643,1647575531:644,3939183486:644,887205140:644,3780250091:644,315801797:[645,"m"],
+1162476240:646,2575740948:646,2323607824:[647,"b",[],null,1036822590,null,[0,182]],1625184050:647,2026766862:[647,"m"],1660404724:[647,"c"],
+556027703:[648,"b",[],null,2790951427,null,[0,72]],935358670:648,3295050698:649,3994797093:650,3433787725:[650,"m"],3857861498:651,
+1253775938:[651,"m"],3853491433:[652,"m"],71732536:[653,"b",[],null,1924789626,null,[0,208]],3914670304:[653,"c"],1751597760:654,242754334:654,
+3098545520:654,4167179760:654,2885585736:654,3035610800:655,3107247848:655,827530663:655,
+426556774:655,3825064557:656,1356735374:[656,"p"],290691310:[656,"m"],821671048:[656,"m"],772978184:[656,"c"],
+3176026578:656,4232800861:[656,"k"],4267031035:[657,"bp"],1927826131:657,1478776308:[657,"m"],2359869002:[657,"c"],
+3254209663:[657,"b",[[1,0,555,658]],["1","111",1],2131589559,{"Q0649":1,"Q0698":1,"e2":1},[1,208]],1250285541:[658,"m"],3055614262:[658,"c"],2477321922:[659,"bp"],594860196:[659,"m"],1095027568:[659,"m"],
+531589007:[659,"c"],2348291993:[660,"b",[],null,767145671,null,[0,228]],3014272990:[660,"m"],1505175516:[660,"b",[[1,0,818,661]],["","111",-2],1941680022,{"Q0652":1,"Q0655":1,"e3":1},[1,187]],1195792997:[661,"m"],2983368190:[661,"c",[[1,0,430,662]],["","11",1],4041247616,{"Q0435":1,"Q0624":1,"Q0625":1,"e1":1}],
+3450230101:662,1600881227:[663,"bp"],3982603363:[663,"m"],2862938443:[663,"c"],2807687591:[664,"k"],2406974710:[664,"k"],
+3007711312:[664,"k"],2964792296:665,681641180:666,1589106487:[666,"b",[[0,116,191,667]],["1","1",1],807405756,{"Q0639":1,"Q0673":1,"Q0674":1,"Q0675":1,"Q0676":1,"e2":1}],92595946:668,1907301483:669,
+169184475:670,2552800860:671,339479691:[672,"k"],236183761:673,4074229517:673,3358977968:[674,"bp"],
+292009070:[674,"m"],1258467578:[674,"m"],78240242:[674,"c"],1535236869:674,3774553881:[675,"b",[[1,0,313,676],[2,0,946,677]],["","",0],3439608202],2843463904:[678,"bp"],
+2820128147:[678,"m"],268581122:[678,"c"],3980861192:[679,"k"],1069682796:[679,"k"],496322942:680,2922817597:[680,"bp"],
+1963500950:[680,"p"],2774772112:[681,"m"],752190166:[681,"m"],2042604833:[681,"m"],2653250013:[681,"m"],2162631264:[682,"c"],
+2790397530:[682,"c"],600768465:[682,"k"],2831546575:683,274484962:684,2816627042:[685,"bp"],3321263477:[685,"bc"],
+261018500:686,4107554796:[686,"p"],3914696519:[686,"m"],4277994620:686,2504067931:[686,"c"],3032986023:686,
+2875423802:[687,"bbp"],3424180203:687,3608793517:[687,"m"],1383435358:[687,"c"],1512316266:688,3407870599:[689,"bbp"],
+2432013850:[689,"m"],3048226790:[689,"c"],497439642:689,2182198992:[690,"b",[],null,1912484037,null,[0,276]],2576442335:[690,"m"],4192803555:[690,"c"],
+368586221:690,4274393465:[691,"bbp"],2182586978:[691,"m"],1033420010:[691,"c"],977716884:[692,"bp"],1468687440:[692,"m"],
+1774342521:[692,"c"],2476917749:[693,"k"],2394653465:[694,"bbp"],1805074375:[694,"m"],2686164399:[694,"c"],2846333320:695,
+3082585635:695,3232985195:695,2128153982:696,1843357533:697,790762899:[697,"m"],2389512143:698,
+1022522319:698,1918913639:698,3092903591:[698,"m"],919128516:699,35385380:[699,"m"],2637005671:700,
+3235465159:701,111568971:702,2807479425:703,332965045:703,589483439:704,3878843296:705,
+1680668919:[705,"m"],2595000861:[706,"m"],2172161340:[707,"c"],3772796119:708,3647695690:708,3789366521:[709,"b",[[2,0,2239,710]],["","",0],1351363621],
+2129029741:711,2399956228:711,2690269145:[711,"m"],4018272700:[712,"bp"],1458973750:712,4228316506:[712,"m"],
+2515157633:[712,"c"],1388673801:713,2021045702:713,3877899403:[713,"b",[[1,0,623,714]],["","1",1],3990888038,{"e2":1,"e3":1}],2679344976:714,2679348008:[714,"p"],
+2315764030:714,3739950864:714,3218915722:[715,"m"],3644792079:[715,"c"],3279283809:715,1358090514:715,
+2663411858:716,1477523925:[717,"p"],1635033601:717,3251034819:717,500481926:[717,"m"],800503801:[717,"c"],
+2731652151:[717,"b",[[1,0,1219,718]],["","",0],1815317311,{"e3":1}],337828012:718,460353892:718,3724454403:719,2455383529:719,3859498128:720,
+161255182:720,3420674664:[721,"b",[[1,0,1682,722]],["","",0],617747179],4260895797:723,75987025:[724,"k"],3641102443:725,605976107:725,
+3605614259:725,3884535429:[725,"m"],3663032257:726,4281794857:726,1630228582:[726,"bp"],3897076462:726,
+2296095754:[726,"m"],359664362:[726,"c"],1628682125:727,4084767958:[727,"p"],3157466344:[727,"bc"],2370830167:728,
+2962480377:728,3747259263:728,3988203564:728,2565464980:[729,"p"],3027595718:729,2084456872:[729,"m"],
+3672067403:[729,"c"],450477123:730,1050413916:[730,"bp",[[1,0,586,731]],["1","0",0],558784284],3617272061:731,2349092151:731,3682727213:731,
+1576357058:[731,"m"],2680695746:[731,"c"],353769133:732,351885370:733,552552938:[734,"k"],3220150142:735,
+887980943:735,3437631193:736,3577169180:736,1420715625:737,3280226223:738,2688203725:738,
+2937767784:738,4106432764:738,2686894259:[739,"bp"],1124009416:[739,"m"],91353236:[739,"c"],3481731873:[740,"b",[[1,0,787,741]],["","",0],4026127561],
+2304208014:742,79697742:[743,"b",[[1,0,994,744]],["","",0],495517255,{"e2":1}],3116372067:744,631174460:744,1028497814:[744,"b",[[1,0,851,745]],["","",0],765055644],4087266365:745,
+1818563908:746,3469063173:746,3456747212:747,576164105:747,297220488:748,3770349895:[748,"b",[[1,0,1024,749]],["","",0],3284106854,{"Q0747":1,"Q0748":1,"e2":1}],
+2277998525:749,3479905362:750,689343842:[751,"bp"],3690974583:751,2645806019:751,1519862255:[751,"m"],
+379226545:[751,"c"],2853831663:[752,"k"],3223944174:753,575014210:753,2178798122:753,140113688:753,
+2337374831:754,696750961:755,2293215032:756,519737625:756,2718278809:756,1964858238:756,
+3389353818:756,3342205004:757,1587932043:757,2724002776:[757,"b",[],null,1827492803,null,[0,396]],567594096:[757,"p"],2076032364:[757,"m"],
+2469267230:[757,"c"],4250283035:[757,"k"],4101600760:758,648685628:759,3017643958:760,1670702789:761,
+4135133386:[761,"bp"],326802638:761,951290016:[761,"m"],4020986016:[762,"bp"],2747504764:[762,"m"],1414764868:[763,"c"],
+4246803774:763,150210570:[763,"k"],2437029734:764,2792215737:765,1302521825:765,1938542271:[765,"bbp"],
+2509142805:766,1112317899:766,4001577540:766,73890408:766,2419197743:[767,"m"],3164238068:[767,"c"],
+614846705:[767,"k"],3512142385:[768,"bp"],2016044453:768,3917517359:[768,"m"],3747988107:[768,"c"],3419086680:769,
+2497878983:769,127526287:770,2804262501:[770,"p"],450180064:770,1910488833:[770,"m"],3504401905:[770,"c",[[1,0,731,771]],["","",0],2331943545],
+2364882691:[771,"m"],910545668:[771,"c",[[1,0,515,772]],["1","01",-2],1167221800,{"e3":1}],1152603181:773,2023249675:[774,"k"],373828877:[775,"b",[],null,3481460301,null,[0,257]],3129975693:776,
+2352040659:[776,"m"],3747348857:[776,"c",[[1,0,933,777]],["","",0],2588571993,{"Q0778":1}],1015159240:[777,"p"],1713729859:[777,"m"],4247034067:[777,"c",[[2,0,1110,778]],["","",0],2350990454],394121703:[778,"p"],
+4115621080:778,2332851088:[778,"m"],2374189404:[778,"c"],2966621903:[779,"k"],1796310142:780,2549303602:[781,"bp"],
+2175446006:781,2070029395:[781,"m"],3503099471:[781,"m"],650752583:[781,"c"],4116009988:[781,"k"],251434904:782,
+1914640771:[782,"m"],2391112870:[782,"c"],2678175205:783,668057742:784,1755178214:[784,"m"],1780988395:785,
+2525904275:[785,"m"],3722199410:786,3445175900:787,2343796893:[787,"m"],1707584389:[787,"c"],796266692:788,
+3181241953:[788,"m"],1089579021:[789,"bp"],1125599435:[789,"m"],698820629:[789,"c"],486608693:789,940145449:[789,"k"],
+3946166271:[790,"bp"],3336531577:790,2199130131:[790,"m"],1117224142:[790,"c"],2375659295:[791,"bbp",[[1,0,396,792]],["1","1",1],3610741740,{"Q0800":1,"Q0801":1,"e1":1,"e2":1}],3511943976:[792,"m"],
+144079137:[792,"c",[[1,0,666,793]],["","1",1],603840326,{"e2":1}],2828274962:794,9810873:795,2492363715:795,4285362704:796,713597908:797,
+3195550259:797,3539816546:797,1444305769:798,3386671319:[799,"b",[[0,201,328,800],[1,0,865,801]],["","",0],3496667886],1796243210:[802,"b",[[1,0,394,803],[2,0,1449,804]],["","1",1],1783928678,{"e2":1}],3534571260:[805,"m"],
+357763625:[805,"m"],1669331358:[805,"c"],624326992:[806,"b",[[2,0,1036,807]],["","",0],1855414810,{"e1":1}],1581917903:807,2893309732:807,3312214700:807,
+57766740:[807,"b",[[1,0,1013,808]],["","11",1],926258431],1033944142:[808,"m"],2871803514:[808,"c"],3980597837:809,1218522784:809,2121464203:[810,"k"],
+3547777369:811,3731970069:[812,"bp"],1994582131:[812,"m"],718413654:[812,"c"],3814635378:813,849804753:813,
+2187889078:814,450175053:[814,"m"],1897805752:[814,"c"],4269319902:[815,"bbp"],1974388138:815,3763233817:815,
+71859871:815,1252350208:816,2845005435:816,3771093383:[817,"m"],2729292020:[818,"m"],1316598257:[818,"m"],
+859679062:[818,"m"],3824364967:[818,"m"],3932451654:[819,"m",[[1,0,525,820]],["010","00",0],368530492,{"e2":1}],1414290736:[820,"m",[[1,0,1027,821]],["1","1",1],4113374535,{"Q0839":1,"e3":1}],3574401647:[821,"m",[[1,0,620,822],[2,0,1421,823]],["","",0],2880235238,{"e2":1,"e1":2}],2974763407:[823,"m"],
+3464996396:[824,"bc"],1576557887:825,1014966638:826,360771781:[827,"k"],1584643738:828,3323558129:828,
+2924071033:[828,"m"],3380764795:[828,"c"],3211985513:829,3765273531:830,2006234:831,2012441369:[831,"m"],
+3979902525:832,206723619:832,1237084163:833,4285713809:[834,"b",[[1,0,654,835]],["","",0],3432024665,{"Q0864":1,"e2":1}],3521439006:[835,"m"],3344023974:836,
+794305618:[836,"m"],973474249:[836,"c"]
+};
+
+// Reading pages are projections of source cards. No cached objects, annotation
+// keys, test links or progress IDs are renumbered when page boundaries change.
+const pageCache = new WeakMap();
+function bookRow(c) {
+ const row = bookCards[boardTitleKey(c.title)];
+ if (!row) return null;
+ if (typeof row === 'number') return [row,'b'];
+ // Sub-card offsets are valid for one revision of both languages only.
+ if (row[4] != null && row[4] !== boardTitleKey([...(c.explanationParagraphs||[]),c.translationKo||''].join('\n'))) return null;
+ return row;
+}
+function bookSliceForQuestion(c,qid) {
+ const row=bookRow(c), rule=row?.[3];
+ const key=String(qid||'').toUpperCase();
+ const extra=row?.[5]?.[key.replace(/^PX:.*_EXP0*(\d+)$/,'e$1')];
+ if(Number.isInteger(extra))return extra;
+ const slot=(c.relatedQids||[]).indexOf(qid);
+ return rule && slot>=0 ? Number(rule[1][slot])||0 : 0;
+}
+function bookPages(pack) {
+ const cards=pack.cards||[];
+ if(pageCache.has(cards))return pageCache.get(cards);
+ const pages=[], index=[];
+ const enabled=/^ch(?:0[1-9]|1[0-5])$/.test(pack.chapterId);
+ cards.forEach((c,i)=>{
+  const rule=enabled && bookRow(c);
+  const [group,styles,cuts=[],routing]=rule||[0,'b'];
+  const ps=c.explanationParagraphs||[], raw=c.translationKo||'';
+  const bounds=[[0,0,0,group],...cuts,[ps.length,0,raw.length,0]];
+  index[i]=[];
+  for(let part=0;part<bounds.length-1;part++){
+   const [pi,start,offset,id]=bounds[part], [endPi,end,endOffset]=bounds[part+1];
+   let page=pages.at(-1);
+   if(!id || page?.id!==id){
+    page={id,title:bookTopics[id]||c.title||c.section||'본문',pieces:[],at:pages.length};
+    pages.push(page);
+   }
+   const paras=[];
+   for(let j=pi;j<endPi+(end?1:0);j++){
+    const a=j===pi?start:0,b=j===endPi?end:ps[j].length;
+    const path=rule?.[6];
+    paras.push({j,a,b,heading:path?.[0]===j && path[1]>a && path[1]<b?path[1]:0,kind:styles.length===1 && /[mk]/.test(styles)?styles:styles[j]||'b'});
+   }
+   const refs=(ids,ord)=>(ids||[]).filter((v,n)=>String(routing?.[ord]?.[n]??0)===String(part));
+   const exam=routing?.[2]??0;
+   page.pieces.push({c,i,part,paras,offset,endOffset,figs:refs(c.figIds,0),qids:refs(c.relatedQids,1),
+    exam:(exam<0?-1-exam:exam)===part && c.examSummary,comparison:exam<0,split:cuts.length>0});
+   index[i].push(page.at);
+  }
+ });
+ const result={pages,index,enabled:enabled && pages.some(p=>p.id)};
+ pageCache.set(cards,result);
+ return result;
+}
+function activeBookPage(pack=getActivePack()){
+ const {pages,index}=bookPages(pack);
+ const hits=index[state.activePageIndex]||[];
+ return pages[hits[state.topicPiece]??hits[0]??0];
+}
+function goToTopic(n){
+ const pack=getActivePack(), item=bookPages(pack).pages[n]?.pieces[0];
+ if(item)goToPage(item.i,true,item.part);
+ else if(n===bookPages(pack).pages.length)goToPage(pack.cards.length,true);
+}
+function focusBookPart(){
+ const stage=document.getElementById('pageStage');
+ if(!stage)return;
+ stage.scrollTop=0;
+ const pos=state.activePageIndex;
+ const page=activeBookPage();
+ if(!page || page.pieces[0].i===pos || inSectionReview())return;
+ const hit=stage.querySelector(`.book-body [data-source-index="${pos}"]`);
+ if(!hit)return;
+ const anchor=hit.closest('.book-panel')?.querySelector('[data-source-index]')===hit ?
+  hit.closest('.book-panel') : hit.previousElementSibling?.matches('.book-head') ? hit.previousElementSibling : hit;
+ stage.scrollTop=Math.max(0,anchor.getBoundingClientRect().top-stage.getBoundingClientRect().top-16);
+}
+function uniqueRefs(page,field){
+ return [...new Set(page.pieces.flatMap(p=>p[field]))];
+}
+function originalOffset(text,start){
+ if(!start)return 0;
+ const tmp=document.createElement('template');
+ tmp.innerHTML=formatBodyHtml(text.slice(0,start));
+ return tmp.content.textContent.length;
+}
+function bookBody(page){
+ const out=[];
+ let box='';
+ function close(){if(box)out.push('</div></section>');box='';}
+ for(const {i,c,paras,part} of page.pieces){
+  if(!part && c.intro){
+   close();
+   out.push(`<div class="intro-line" data-source-index="${i}" data-ann-block="c:${attrText(c.cardId)}:intro">${formatBodyHtml(c.intro)}</div>`);
+  }
+  for(const {j,a,b,kind,heading} of paras){
+   if(box!==kind)close();
+   if(!box && (kind==='m'||kind==='k')){
+    box=kind;
+    out.push(`<section class="book-panel book-${kind}"><h3>${kind==='m'?'Morphology':'Key Concepts'}</h3><div>`);
+   }else if(kind==='c'||kind==='p'){
+    out.push(`<h3 class="book-head book-${kind}">${kind==='c'?'Clinical Features':'Pathogenesis'}</h3>`);
+   }
+   const p=c.explanationParagraphs[j];
+   const body=heading ? formatBodyHtml(p.slice(a,heading))+'<span class="book-head book-p" role="heading" aria-level="3" aria-label="Pathogenesis"></span>'+formatBodyHtml(p.slice(heading,b)) : formatBodyHtml(p.slice(a,b));
+   out.push(`<p class="exp-p" data-source-index="${i}" data-ann-block="c:${attrText(c.cardId)}:p:${j}" data-origin="${originalOffset(p,a)}">${body}</p>`);
+  }
+ }
+ close();
+ return out.join('');
+}
+function bookOriginal({c,offset,endOffset,paras}){
+ const raw=c.translationKo||'', type=paras[0]?.kind;
+ const key=attrText(c.cardId);
+ const formatted=formatBodyHtml(raw.slice(offset,endOffset)).replace(/(\S[ \t]+)(?=•[ \t])/g,'$1<br>');
+ const block=`<div data-ann-block="c:${key}:trans" data-origin="${originalOffset(raw,offset)}">${formatted}</div>`;
+ return type==='m'||type==='k' ? `<section class="book-panel book-${type}"><h3>${type==='m'?'Morphology':'Key Concepts'}</h3><div>${block}</div></section>` : block;
+}
+function renderBookPage(pack,review){
+ const {pages}=bookPages(pack), page=activeBookPage(pack);
+ const {pieces,at}=page, stage=document.getElementById('pageStage');
+ const c=pack.cards[state.activePageIndex];
+ const focus=pieces.find(x=>x.c===c);
+ const showAnchor=focus && !focus.split && pieces.length>1 && focus!==pieces[0];
+ const bar=document.getElementById('subsecChipBar');
+ bar.classList.toggle('open',pages.length>1);
+ bar.innerHTML=pages.length===1?'':pages.map((p,n)=>`<button type="button" class="subsec-pill book-chip ${at===n?'active':''}" ${at===n?'aria-current="page"':''} title="${attrText(p.title)}" onclick="goToTopic(${n})">${escapeHtml(p.title)}</button>`).join('');
+ const on=bar.querySelector('.active');
+ if(on)bar.scrollLeft+=on.getBoundingClientRect().left-bar.getBoundingClientRect().left-12;
+ const srcLabel=showAnchor?`<div class="book-source-label">${escapeHtml(page.title)} · 원문 #${focus.i+1}</div>`:'';
+ const fBtns=uniqueRefs(page,'figs').filter(id=>pack.figures?.[id]).map(id=>
+  `<button class="ref-btn" data-figure="${attrText(id)}" onclick="setActiveFig(this.dataset.figure)">${escapeHtml(pack.figures[id].label||id)}</button>`).join('');
+ const qids=uniqueRefs(page,'qids').filter(q=>pack.boardQuestions?.[q]);
+ const qbtn=qids.length?`<button class="btn-exam-q" onclick="openBoardExamModal(${attrText(JSON.stringify(qids))})">관련 기출문제 · ${qids.length}</button>`:'';
+ const exam=pieces.filter(p=>p.exam).map(p=>{
+  const text=`<div class="exam-point-body" data-ann-block="c:${attrText(p.c.cardId)}:exam">${formatBodyHtml(p.exam)}</div>`;
+  return p.comparison?`<details class="book-comparison"><summary>관련 주제 비교</summary>${text}</details>`:text;
+ }).join('');
+ const callout=exam||qbtn?`<div class="exam-point-box"><div class="exam-point-head">
+  <span class="exam-point-label">전문의시험 기출 포인트</span>${qbtn}</div>${exam}</div>`:'';
+ const open=state.globalTrans||state.cardTransOpen;
+ const notes=pieces.filter(p=>progress.memos[p.c.cardId]).map(p=>`<div class="memo-area"><div class="memo-note"><button class="ref-btn" onclick="editMemo(getActivePack().cards[${p.i}].cardId)">내 메모 · #${p.i+1}</button> ${escapeHtml(progress.memos[p.c.cardId])}</div></div>`).join('');
+ const list=readingOrder(), sec=list.findIndex(m=>m.packId===pack.packId);
+ const more=at+1<pages.length, hasNext=sec>=0 && sec+1<list.length;
+ const next=more?'다음 주제':review.length?'절 마무리':hasNext?'다음 절':'마지막 주제';
+ resetAnnotationSelectionIn(stage);
+ stage.innerHTML=`<article class="page-card book-article" data-card-id="${attrText(c.cardId)}">
+ ${srcLabel}<h2 class="page-title"><span>#${String(at+1).padStart(2,'0')}</span>${escapeHtml(showAnchor?c.title:page.title)}</h2>
+ <div class="ref-links">${fBtns}
+ <button class="ref-btn book-source-btn" onclick="toggleSingleCardTrans()">교재 영어 원문 <span aria-hidden="true"></span></button>
+ <button class="ref-btn" onclick="editMemo(getActivePack().cards[state.activePageIndex].cardId)">메모</button>
+ ${qbtn}
+ ${review.length?`<button class="ref-btn review-ref" onclick="goToPage(${pack.cards.length},true)">절 마무리</button>`:''}
+ </div>
+ <div class="trans-box ${open?'open':''}" id="pageTransBox"><span class="trans-label">교재 영어 원문</span>${pieces.map(bookOriginal).join('')}</div>
+ <div class="book-body">${bookBody(page)}</div>
+ ${callout}${notes}
+ <div class="page-footer-nav">
+ <button class="pager-btn" onclick="stepPage(-1)" ${at===0&&sec<=0?'disabled':''}>◀ 이전 주제</button>
+ <span>${at+1} / ${pages.length}</span>
+ <button class="pager-btn" onclick="stepPage(1)" ${!more&&!hasNext&&!review.length?'disabled':''}>${next} ▶</button>
+ </div></article>`;
+ stage.querySelectorAll('[data-ann-block]').forEach(el=>renderAnnotationsIntoElement(el,el.dataset.annBlock));
+ updateMaskButtonsUi();
+}
+
+
 function reviewRows(pack) {
  const rows = [];
  (pack.cards || []).forEach((card,index) => {
@@ -6677,14 +7230,15 @@ function readingOrder() {
  return Object.values(readerLayout().chapters).flat().sort((a,b)=>a.packOrder-b.packOrder);
 }
 function navForLecture(pack,rows,review) {
- const cards=pack.cards||[], count=cards.length, i=state.activePageIndex;
+ const {pages:cards,enabled}=bookPages(pack), count=cards.length, i=activeBookPage(pack)?.at||0;
+ const unit=enabled?'주제':'문단';
  const list=readingOrder(), at=list.findIndex(m=>m.packId===pack.packId);
  const hasNext=at>=0 && at+1<list.length;
- const atEnd=i>=count-1;
+ const atEnd=review || i>=count-1;
  const prev=document.getElementById('btnPrevTop'), next=document.getElementById('btnNextTop');
  prev.disabled=!review && i===0 && at<=0;
  next.disabled=atEnd && !hasNext && (review || !rows.length);
- prev.innerHTML=review ? '◀ 마지막 문단' : '◀ 이전<span class="pager-lbl-extra"> 문단</span>';
+ prev.innerHTML=review ? '◀ 마지막 '+unit : '◀ 이전<span class="pager-lbl-extra"> '+unit+'</span>';
  next.innerHTML=review ? (hasNext?'다음 절 ▶':'절 끝') :
   (atEnd && rows.length ? '절 마무리 ▶' : atEnd && hasNext ? '다음 절 ▶' : '다음<span class="pager-lbl-extra"> 문단</span> ▶');
  const jump=document.getElementById('pageJumpSelect');
@@ -6693,6 +7247,11 @@ function navForLecture(pack,rows,review) {
  ).join('')+(rows.length?`<option value="${count}" ${review?'selected':''}>절 마무리 · 문단 요약 모아보기</option>`:'');
  jump.value=String(review?count:i);
  document.getElementById('pagerProgBar').style.width=(review?100:100*(i+1)/(count+(rows.length?1:0))).toFixed(1)+'%';
+}
+function sourceLink(pack,index){
+ const hits=bookPages(pack).index[index]||[];
+ if(hits.length<2)return `<button class="chip-btn review-source" type="button" onclick="goToPage(${index},true)">본문 보기</button>`;
+ return `<select class="chip-btn review-source" aria-label="본문 주제 선택" onchange="if(this.value)goToPage(${index},true,Number(this.value))"><option value="">본문 보기</option>${hits.map((j,k)=>`<option value="${k}">${escapeHtml(bookPages(pack).pages[j].title)}</option>`).join('')}</select>`;
 }
 function renderSectionReview(pack,rows) {
  const stage=document.getElementById('pageStage');
@@ -6707,7 +7266,7 @@ function renderSectionReview(pack,rows) {
  ${rows.map(({card,index,points})=>`<section class="review-group">
   <div class="review-title"><span class="review-index">${String(index+1).padStart(2,'0')}</span>
   <h3>${escapeHtml(card.title || card.section || '문단 '+(index+1))}</h3>
-  <button class="chip-btn review-source" type="button" onclick="goToPage(${index},true)">본문 보기</button></div>
+  ${sourceLink(pack,index)}</div>
   <ul class="review-list">${points.map(pt=>`<li data-ann-block="${attrText(pt.key)}">${formatBodyHtml(pt.value)}</li>`).join('')}</ul>
  </section>`).join('')}
  <div class="review-tail">
@@ -6996,7 +7555,7 @@ function findPositionFromProgress() {
 function restoreLastPosition(enterStudyView = false) {
  const res = findPositionFromProgress();
  if (!res) return false;
- selectPack(res.packId, res.pageIndex, false, !enterStudyView && state.activeView === 'home',!!progress.lastPosition?.recap);
+ selectPack(res.packId, res.pageIndex, false, !enterStudyView && state.activeView === 'home',!!progress.lastPosition?.recap,progress.lastPosition?.topicPiece||0);
  return res.pageIndex > 0 || state.packs[0]?.packId !== res.packId;
 }
 
@@ -7006,6 +7565,7 @@ function recordLastPosition() {
  const card = (pack.cards || [])[state.activePageIndex];
  progress.lastPosition = {
   ...sourcePosition(pack,state.activePageIndex),
+  topicPiece:state.topicPiece||0,
   chapterId: pack.chapterId || 'ch01',
   cardId: card ? card.cardId : null,
   cardTitle: card ? card.title : '',
@@ -7270,23 +7830,23 @@ async function requireSection(id,cid,ticket=sectionIntent) {
  return false;
 }
 
-async function openPackFromNav(packId, pageIdx = 0, targetTab = 'lecture', chapterIdHint = '', recap=false) {
+async function openPackFromNav(packId, pageIdx = 0, targetTab = 'lecture', chapterIdHint = '', recap=false, piece=0) {
  cancelBoardLink();
  invalidateSummaryRequest();
  const ticket=++sectionIntent;
  const hintCh=sectionChapter(packId,chapterIdHint);
  if (!await requireSection(packId,hintCh,ticket) || ticket!==sectionIntent) {
-  if(ticket===sectionIntent)readerLoad.retrySection(hintCh,ticket,()=>openPackFromNav(packId,pageIdx,targetTab,hintCh,recap));
+  if(ticket===sectionIntent)readerLoad.retrySection(hintCh,ticket,()=>openPackFromNav(packId,pageIdx,targetTab,hintCh,recap,piece));
   return;
  }
  closeTocDrawer();
  state.activeView = 'study';
  state.activeStudyTab = targetTab || 'lecture';
- selectPack(packId, pageIdx, true, false,recap);
+ selectPack(packId, pageIdx, true, false,recap,piece);
  if(state.activeStudyTab==='lecture')requestAnimationFrame(()=>resizeInkCanvas());
 }
 
-async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome = false, recap=false) {
+async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome = false, recap=false, piece=0) {
  const cid = sectionChapter(packId);
  if (packId !== 'starter_guide' && !chapterMatches(cid,getUploadedChaptersMap()[cid],state.packs,packId)) {
   if (!await requireSection(packId,cid)) return;
@@ -7309,6 +7869,7 @@ async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome
  }
  const maxIdx = Math.max(0, (pack.cards || []).length - 1);
  if(recap && reviewRows(pack).length)state.recapPackId=pack.packId;
+ state.topicPiece=piece;
  state.activePageIndex = inSectionReview(pack)?maxIdx:Math.min(maxIdx,Math.max(0,pageIdx));
  state.ddxSelected = [];
  syncFigToCurrentPage();
@@ -7319,13 +7880,13 @@ async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome
  renderActiveTab();
  if (!stayOnHome) {
   const stage=document.getElementById('pageStage'), summary=document.getElementById('summaryScroll');
-  if(stage)stage.scrollTop=0;
+  if(stage)focusBookPart();
   if(summary)summary.scrollTop=0;
  }
  if (userInitiated) recordLastPosition();
 }
 
-function goToPage(idx, userInitiated = true) {
+function goToPage(idx, userInitiated = true, piece=0) {
  cancelBoardLink();
  if(state.pendingSummary)invalidateSummaryRequest();
  exitAllEditModes();
@@ -7335,6 +7896,7 @@ function goToPage(idx, userInitiated = true) {
  const leavingReview=inSectionReview(pack);
  if (leavingReview && idx<cards.length) showSourceTextOnPhone();
  state.recapPackId=(idx===cards.length && reviewRows(pack).length)?pack.packId:null;
+ state.topicPiece=piece;
  state.activePageIndex = Math.max(0, Math.min(cards.length - 1, idx));
  state.cardTransOpen = false;
  syncFigToCurrentPage();
@@ -7342,16 +7904,17 @@ function goToPage(idx, userInitiated = true) {
  renderLectureTab();
  if(leavingReview && !inSectionReview(pack)) requestAnimationFrame(()=>resizeInkCanvas());
  const stage = document.getElementById('pageStage');
- if (stage) stage.scrollTop = 0;
+ if (stage) focusBookPart();
  if (userInitiated) recordLastPosition();
 }
 
 async function stepPage(delta) {
  const pack=getActivePack();
- const cards=pack.cards||[], review=inSectionReview(pack);
- const next=(review?cards.length:state.activePageIndex)+delta;
+ const {pages:cards}=bookPages(pack), review=inSectionReview(pack);
+ const from=activeBookPage(pack);
+ const next=(review?cards.length:from.at)+delta;
  if (next>=0 && (next<cards.length || (next===cards.length && !review && reviewRows(pack).length))) {
-  goToPage(next,true);
+  goToTopic(next);
   return;
  }
  const metas=readingOrder();
@@ -7360,13 +7923,13 @@ async function stepPage(delta) {
  if (!target) return;
  const page=state.activePageIndex;
  if (!await requireSection(target.packId,chapterOf(target))) return;
- if (state.activePackId!==pack.packId || state.activePageIndex!==page ||
+ if (state.activePackId!==pack.packId || state.activePageIndex!==page || activeBookPage()!==from ||
      state.activeView!=='study' || state.activeStudyTab!=='lecture' || inSectionReview(pack)!==review) return;
  const other=readerLayout().view(target.packId);
  if (!other) { showToast('절을 불러올 수 없습니다. 연결을 확인해 주세요.'); return; }
  const toReview=prev && !!reviewRows(other).length;
- const index=prev?Math.max(0,(other.cards||[]).length-1):0;
- await openPackFromNav(target.packId,index,'lecture',target.chapterId,toReview);
+ const item=prev && bookPages(other).pages.at(-1)?.pieces[0];
+ await openPackFromNav(target.packId,item?.i||0,'lecture',target.chapterId,toReview,item?.part||0);
  showToast(prev ? (toReview?'이전 절 마무리로 이동했습니다.':'이전 절 마지막 문단으로 이동했습니다.') : '다음 절 첫 문단으로 이동했습니다.');
 }
 
@@ -7397,7 +7960,7 @@ async function resumeLastStudy() {
  }
  const res = findPositionFromProgress();
  if (res) {
-  await openPackFromNav(res.packId, res.pageIndex, 'lecture', res.pack.chapterId,!!lp?.recap);
+  await openPackFromNav(res.packId, res.pageIndex, 'lecture', res.pack.chapterId,!!lp?.recap,lp?.topicPiece||0);
   return;
  }
  if(lp?.chapterId && getUploadedChaptersMap()[lp.chapterId]){
@@ -7809,17 +8372,21 @@ function renderTocDrawer() {
      ? fullPack.cards.map(c => ({ cardId: c.cardId, title: c.title, section: c.section }))
      : (m.cardOutline || []);
 
+    const topics=fullPack && bookPages(fullPack).enabled?bookPages(fullPack).pages:null;
+    const choices=topics ? topics.map(page=>({
+     title:page.title,ci:page.pieces[0].i,piece:page.pieces[0].part,n:page.at,
+     section:page.pieces.map(p=>p.split?p.paras.map(s=>p.c.explanationParagraphs[s.j].slice(s.a,s.b)).join(' '):p.c.title+' '+p.c.section).join(' ')
+    })) : outline.map((c,ci)=>({...c,ci,piece:0,n:ci}));
     const secMatch = sp.cleanTitle.toLowerCase().includes(q) || (m.chapterTitle || '').toLowerCase().includes(q);
-    const matchingCards = outline
-     .map((c, ci) => ({ ...c, ci }))
+    const matchingCards = choices
      .filter(c => (c.title || '').toLowerCase().includes(q) || (c.section || '').toLowerCase().includes(q));
 
     if (!secMatch && !matchingCards.length) return;
 
-    const cardsList = (matchingCards.length ? matchingCards : outline.map((c, ci) => ({ ...c, ci }))).map(c => {
-     const isCurCard = (state.activeView === 'study' && curPack.packId === m.packId && state.activePageIndex === c.ci);
-     return `<div class="toc-para-item ${isCurCard ? 'current' : ''}" onclick="openPackFromNav('${escapeHtml(m.packId)}', ${c.ci}, 'lecture', '${escapeHtml(cid)}')">
-      <span style="font-weight:800;color:var(--blue);min-width:26px;">#${String(c.ci + 1).padStart(2, '0')}</span>
+    const cardsList = (matchingCards.length ? matchingCards : choices).map(c => {
+     const isCurCard = (state.activeView === 'study' && curPack.packId === m.packId && (topics?activeBookPage(curPack)?.at===c.n:state.activePageIndex===c.ci));
+     return `<div class="toc-para-item ${isCurCard ? 'current' : ''}" onclick="openPackFromNav('${escapeHtml(m.packId)}', ${c.ci}, 'lecture', '${escapeHtml(cid)}', false, ${c.piece})">
+      <span style="font-weight:800;color:var(--blue);min-width:26px;">#${String(c.n + 1).padStart(2, '0')}</span>
       <span>${escapeHtml(c.title)}</span>
      </div>`;
     }).join('');
@@ -7868,6 +8435,13 @@ function renderTocDrawer() {
    </div>`;
   }).join('');
 
+  if(fullPack && bookPages(fullPack).enabled){
+   parasHtml=bookPages(fullPack).pages.map(p=>{
+    const current=isActPack && !inSectionReview(curPack) && activeBookPage(curPack)===p;
+    const lead=p.pieces[0];
+    return `<button type="button" class="toc-para-item ${current?'current':''}" data-section-id="${attrText(m.packId)}" onclick="openPackFromNav(this.dataset.sectionId,${lead.i},'lecture',state.tocSelectedChId,false,${lead.part})"><span style="min-width:26px;color:var(--muted)">#${String(p.at+1).padStart(2,'0')}</span><span>${escapeHtml(p.title)}</span></button>`;
+   }).join('');
+  }
   if (fullPack && reviewRows(fullPack).length) {
    parasHtml+=`<button type="button" class="toc-para-item toc-review-link ${isActPack&&inSectionReview(curPack)?'current':''}" data-section-id="${attrText(m.packId)}" onclick="openPackFromNav(this.dataset.sectionId,0,'lecture',state.tocSelectedChId,true)">절 마무리 · 문단 요약 모아보기</button>`;
   }
@@ -8230,6 +8804,13 @@ document.addEventListener('keydown', e => {
 function syncFigToCurrentPage() {
  const pack = getActivePack();
  const card = (pack.cards || [])[state.activePageIndex];
+ if(card && bookPages(pack).enabled){
+  const page=activeBookPage(pack);
+  const focused=page.pieces.find(x=>x.c===card);
+  state.activeFigId=[...(focused?.figs||[]),...uniqueRefs(page,'figs')].find(id=>pack.figures?.[id])||null;
+  state.captionPeeked=false;
+  return;
+ }
  if (card && Array.isArray(card.figIds) && card.figIds.length) {
  state.activeFigId = card.figIds[0];
  state.captionPeeked = false;
@@ -8534,6 +9115,10 @@ function renderLeftBoard() {
  const pack = getActivePack();
  const figs = pack.figures || {};
  const figKeys = Object.keys(figs);
+ if(bookPages(pack).enabled && activeBookPage(pack)){
+  const related=new Set(uniqueRefs(activeBookPage(pack),'figs'));
+  figKeys.sort((a,b)=>Number(related.has(b))-Number(related.has(a)));
+ }
  document.getElementById('figThumbs').innerHTML = figKeys.map(fid => {
  const f = figs[fid];
  return `<button class="fig-pill ${fid===state.activeFigId?'active':''}" onclick="setActiveFig('${fid}')">${escapeHtml(f.label || fid)}</button>`;
@@ -8552,7 +9137,8 @@ function renderLeftBoard() {
  wrap.style.display = 'none';
  tblBox.style.display = 'none';
  capBox.className = 'caption-box';
- capBox.textContent = '이 문단에 연결된 도판이 없습니다.';
+ capBox.textContent = bookPages(pack).enabled?'이 주제에 연결된 도판이 없습니다. 위에서 다른 도판을 선택할 수 있습니다.':'이 문단에 연결된 도판이 없습니다.';
+ if(!figKeys.length)capBox.textContent='이 절에는 도판이 없습니다.';
  return;
  }
 
@@ -8628,6 +9214,7 @@ function renderLectureTab() {
  const curPackIdx=readingOrder().findIndex(p=>p.packId===pack.packId);
  navForLecture(pack,review,false);
 
+ if(bookPages(pack).enabled){renderBookPage(pack,review);return;}
  // Render in-section subheading (c.section) quick-jump chips
  const subsecBar = document.getElementById('subsecChipBar');
  if (subsecBar) {
@@ -9603,7 +10190,7 @@ async function resolveBoardLink(cachedOnly=false) {
   }
   if (p && i>=0) {
    const card=p.cards[i];
-   if(request.preview && state.activeView==='study' && state.activeStudyTab==='lecture' &&
+   if(request.preview && (state.topicPiece||0)===bookSliceForQuestion(card,target.qid) && state.activeView==='study' && state.activeStudyTab==='lecture' &&
       getActivePack().cards[state.activePageIndex]===card && document.querySelector('#pageStage .page-card')?.dataset.cardId===card.cardId){
     finishBoardLink(request,true);
     return;
@@ -9615,7 +10202,7 @@ async function resolveBoardLink(cachedOnly=false) {
    state.cardTransOpen=false;
    state.mobileTopMenuOpen=false;
    showSourceTextOnPhone();
-   await selectPack(p.packId,i,false,false);
+   await selectPack(p.packId,i,false,false,false,bookSliceForQuestion(card,target.qid));
    if(!current())return;
    if(getActivePack().cards[state.activePageIndex]!==card ||
       document.querySelector('#pageStage .page-card')?.dataset.cardId!==card.cardId){

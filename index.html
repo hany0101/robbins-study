@@ -837,7 +837,12 @@ body.erase-cursor .u-ann { cursor: pointer; outline: 1px dashed #ef4444; }
 .cbt-toolbar-row h3 { font-size:18px!important; }
 .cbt-toolbar-row>div { min-width:0; gap:6px!important; }
 .cbt-toolbar-row:first-child .chip-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
-.cbt-toolbar-row .chip-btn[style*="--exam-red"] { background:#b8214a!important; border-color:#b8214a!important; }
+#pane-cbt .cbt-grade { background:#b8214a; border-color:#b8214a; color:white; }
+#pane-cbt .cbt-grade:hover:not(:disabled) { background:#a01c40; border-color:#a01c40; }
+#pane-cbt .cbt-exam-submit {
+ display:flex; justify-content:center; width:100%; max-width:910px; min-height:48px;
+ margin:0 auto; font-size:16px; font-weight:700;
+}
 .qcard { padding:26px 29px; background:var(--paper); }
 .qcard.active-qcard { border-color:var(--tint); box-shadow:0 0 0 2px var(--ring),var(--shadow); }
 .qcard>div:first-child { margin-bottom:15px!important; }
@@ -4147,8 +4152,7 @@ let state = {
  cbtMode: 'study',
  cbtSourceFilter: 'all',
  cbtFilter: 'all',
- cbtExamSubmitted: false,
- cbtPicks: {},
+ cbtAttempts: new Map(),
  boardModalPicks: {},
  boardModalSubmitted: {},
  boardModalQids: [],
@@ -6514,8 +6518,8 @@ function newAccountSession(user,store) {
  syncQueue=Promise.resolve();
  currentUser=user;progress=store.progress;syncBase=store.base;syncDirty=store.dirty;
  legacyCbtSnapshot=null;
- state.translucentIds={};state.cbtPicks={};state.boardModalPicks={};state.boardModalSubmitted={};
- state.cbtExamSubmitted=false;state.activeCbtQid=null;
+ state.translucentIds={};state.cbtAttempts.clear();state.boardModalPicks={};state.boardModalSubmitted={};
+ state.activeCbtQid=null;
  lastValidSelections=[];isSelectionCurrentlyLive=false;
  exitAllEditModes();
 }
@@ -10027,7 +10031,7 @@ document.addEventListener('keydown', e => {
  if (q && num <= (q.options || []).length) {
  e.preventDefault();
  setActiveCbtCard(q.qid);
- pickCbtOption(q.qid, num, q.answer);
+ pickCbtOption(q.qid, num);
  }
  }
  }
@@ -11228,32 +11232,72 @@ function normalizeQuestionImages(q) {
  return { qImgs, expImgs };
 }
 
+// Temporary answers belong to one question and mode. Filters only change visibility.
+function cbtAttemptKey(pack, q) {
+ return JSON.stringify([pack.chapterId, pack.packId, state.cbtMode, getQuestionSourceType(q), q.qid]);
+}
+
+function visibleCbtQuestions(pack) {
+ return (pack.questions || []).filter(q =>
+  (state.cbtSourceFilter === 'all' || getQuestionSourceType(q) === state.cbtSourceFilter) &&
+  (state.cbtFilter !== 'wrong' || progress.wrongNotes[q.qid]) &&
+  (state.cbtFilter !== 'bookmark' || progress.bookmarks[q.qid]));
+}
+
 function resetFilteredCbtPicks() {
  const pack = getActivePack();
- const allQs = pack.questions || [];
- allQs.forEach(q => {
- if (state.cbtSourceFilter === 'all' || getQuestionSourceType(q) === state.cbtSourceFilter) {
- delete state.cbtPicks[q.qid];
- }
- });
- state.cbtExamSubmitted = false;
+ for (const q of visibleCbtQuestions(pack)) state.cbtAttempts.delete(cbtAttemptKey(pack, q));
  renderCbtTab();
+}
+
+function recordCbtMiss(qid) {
+ progress.wrongNotes[qid] = (progress.wrongNotes[qid] || 0) + 1;
+ srQNotifyMiss(srQKey(qid, true));
+}
+
+function submitCbtExam(fromBottom = false) {
+ if (state.cbtMode !== 'exam') return;
+ const pack = getActivePack();
+ const box = document.getElementById('cbtScroll');
+ const lastTop = () => box.querySelector('.qcard:last-of-type')?.getBoundingClientRect().top;
+ const before = fromBottom ? lastTop() : undefined;
+ let changed = false, missed = false;
+ for (const q of visibleCbtQuestions(pack)) {
+  const key = cbtAttemptKey(pack, q);
+  const attempt = state.cbtAttempts.get(key) || {};
+  if (attempt.submitted) continue;
+  state.cbtAttempts.set(key, {picked: attempt.picked, submitted: true});
+  changed = true;
+  if (attempt.picked != null && attempt.picked !== q.answer) {
+   recordCbtMiss(q.qid);
+   missed = true;
+  }
+ }
+ if (!changed) return;
+ if (missed) saveLocalState(true);
+ renderCbtTab();
+ // Keep the last question in view as earlier explanations expand.
+ if (before !== undefined) box.scrollTop += (lastTop() ?? before) - before;
 }
 
 function renderCbtTab() {
  const pack = getActivePack();
+ const cbtBox = document.getElementById('cbtScroll');
+ // A new section starts at its own toolbar, even after grading at the bottom.
+ if (cbtBox.dataset.packId !== pack.packId) {
+  cbtBox.dataset.packId = pack.packId;
+  cbtBox.scrollTop = 0;
+  state.activeCbtQid = null;
+ }
  const allQs = pack.questions || [];
  const expectedTotal = allQs.filter(q => getQuestionSourceType(q) === 'expected').length;
  const reviewTotal = allQs.filter(q => getQuestionSourceType(q) === 'review').length;
  const packWrongCnt = allQs.filter(q => progress.wrongNotes[q.qid]).length;
  const packBmCnt = allQs.filter(q => progress.bookmarks[q.qid]).length;
 
- let qs = allQs;
- if (state.cbtSourceFilter === 'expected') qs = qs.filter(q => getQuestionSourceType(q) === 'expected');
- else if (state.cbtSourceFilter === 'review') qs = qs.filter(q => getQuestionSourceType(q) === 'review');
-
- if (state.cbtFilter === 'wrong') qs = qs.filter(q => progress.wrongNotes[q.qid]);
- if (state.cbtFilter === 'bookmark') qs = qs.filter(q => progress.bookmarks[q.qid]);
+ const qs = visibleCbtQuestions(pack);
+ const exam = state.cbtMode === 'exam';
+ const canSubmit = exam && qs.some(q => !state.cbtAttempts.get(cbtAttemptKey(pack, q))?.submitted);
 
  if (qs.length && (!state.activeCbtQid || !qs.some(q => q.qid === state.activeCbtQid))) {
  state.activeCbtQid = qs[0].qid;
@@ -11261,8 +11305,9 @@ function renderCbtTab() {
 
  const cards = qs.map((q, idx) => {
  const isActCard = (q.qid === state.activeCbtQid);
- const picked = state.cbtPicks[q.qid];
- const revealed = (state.cbtMode === 'study' && picked !== undefined) || (state.cbtMode === 'exam' && state.cbtExamSubmitted);
+ const attempt = state.cbtAttempts.get(cbtAttemptKey(pack, q));
+ const picked = attempt?.picked;
+ const revealed = exam ? !!attempt?.submitted : picked !== undefined;
  const isBm = !!progress.bookmarks[q.qid];
  const wCnt = progress.wrongNotes[q.qid] || 0;
  const sType = getQuestionSourceType(q);
@@ -11284,7 +11329,7 @@ function renderCbtTab() {
  if (q.answer === num) cls += ' correct';
  else if (picked === num) cls += ' wrong';
  }
- return `<div class="${cls}" onclick="event.stopPropagation();setActiveCbtCard('${escapeHtml(q.qid)}');pickCbtOption('${escapeHtml(q.qid)}', ${num}, ${q.answer})">
+ return `<div class="${cls}" onclick="event.stopPropagation();setActiveCbtCard('${escapeHtml(q.qid)}');pickCbtOption('${escapeHtml(q.qid)}', ${num})">
  <span>${num}.</span>
  <div style="flex:1;">${escapeHtml(o.t)} ${revealed && o.src ? `<span class="src-badge">${escapeHtml(o.src)}</span>` : ''}</div></div>`;
  }).join('');
@@ -11323,15 +11368,14 @@ function renderCbtTab() {
  ? `<div style="text-align:center;color:var(--muted);padding:28px 12px;">선택한 필터에 해당하는 문항이 없습니다.<br><button class="chip-btn" style="margin-top:10px;" onclick="state.cbtSourceFilter='all';state.cbtFilter='all';renderCbtTab()">↺ 전체 문항 보기 (${allQs.length}문항)</button></div>`
  : '<p style="text-align:center;color:var(--muted);">수록된 문항이 없습니다.</p>';
 
- const cbtBox = document.getElementById('cbtScroll');
  cbtBox.innerHTML = `
  <div class="cbt-toolbar-card">
  <div class="cbt-toolbar-row">
  <h3 style="margin:0;color:var(--ink);font-size:16.5px;">본문 확인 예상 & 로빈스 리뷰 문제 (${qs.length} / ${allQs.length}문항)</h3>
  <div style="display:flex;gap:5px;flex-wrap:wrap;">
  <button class="chip-btn ${state.cbtMode==='study'?'active':''}" onclick="state.cbtMode='study';renderCbtTab()">즉시 채점 모드</button>
- <button class="chip-btn ${state.cbtMode==='exam'?'active':''}" onclick="state.cbtMode='exam';state.cbtExamSubmitted=false;renderCbtTab()">모의고사 모드</button>
- ${state.cbtMode==='exam' ? `<button class="chip-btn" style="background:var(--exam-red);color:#fff;border-color:var(--exam-red);" onclick="srQBatch();state.cbtExamSubmitted=true;renderCbtTab()">일괄 채점</button>` : ''}
+ <button class="chip-btn ${exam?'active':''}" onclick="state.cbtMode='exam';renderCbtTab()">모의고사 모드</button>
+ ${exam && qs.length ? `<button type="button" class="chip-btn cbt-grade" onclick="submitCbtExam()" ${canSubmit?'':'disabled'}>${canSubmit?'일괄 채점':'채점 완료'}</button>` : ''}
  <button class="chip-btn" onclick="resetFilteredCbtPicks()">풀이 초기화</button>
  </div>
  </div>
@@ -11349,21 +11393,25 @@ function renderCbtTab() {
  <button class="chip-btn ${state.cbtFilter==='bookmark'?'active':''}" onclick="state.cbtFilter='bookmark';renderCbtTab()">🔖 관심문항 (${packBmCnt})</button>
  </div>
  </div>
- </div>${cards || emptyMsg}`;
+ </div>${cards || emptyMsg}
+ ${canSubmit ? '<button type="button" class="chip-btn cbt-grade cbt-exam-submit" onclick="submitCbtExam(true)">정답 확인</button>' : ''}`;
 
  cbtBox.querySelectorAll('img[data-cbt-img]').forEach(imgEl => {
  const fid = imgEl.getAttribute('data-cbt-img');
  if (fid) loadDriveImage(imgEl, fid, { id: fid });
  });
 }
-function pickCbtOption(qid, num, ans) {
- if (state.cbtMode === 'exam' && state.cbtExamSubmitted) return;
- state.cbtPicks[qid] = num;
- if (num !== ans) {
-  progress.wrongNotes[qid] = (progress.wrongNotes[qid] || 0) + 1;
-  if(state.cbtMode!=='exam')srQNotifyMiss(srQKey(qid,true));
+function pickCbtOption(qid, num) {
+ const pack = getActivePack();
+ const q = visibleCbtQuestions(pack).find(item => item.qid === qid);
+ if (!q || !q.options?.[num-1]) return;
+ const key = cbtAttemptKey(pack, q);
+ if (state.cbtAttempts.get(key)?.submitted) return;
+ state.cbtAttempts.set(key, {picked: num});
+ if (state.cbtMode === 'study' && num !== q.answer) {
+  recordCbtMiss(qid);
+  saveLocalState(true);
  }
- saveLocalState(true);
  renderCbtTab();
 }
 function clearWrongNote(qid) { delete progress.wrongNotes[qid]; saveLocalState(true); renderCbtTab(); }
@@ -12290,16 +12338,6 @@ function srQBoardAttempt(qid){
  if(!state.boardModalSubmitted[qid]||!q||!a.length||q.invalidKey||!q.answers)return;
  const key=[].concat(q.answers).map(Number);
  if(a.length!==key.length||!key.every(n=>a.includes(n)))srQNotifyMiss(srQKey(qid));
-}
-function srQBatch(){
- if(state.cbtExamSubmitted)return;
- for(const q of (getActivePack()?.questions||[])){
-  if(state.cbtSourceFilter!=='all'&&state.cbtSourceFilter!==getQuestionSourceType(q))continue;
-  if(state.cbtFilter==='wrong'&&!progress.wrongNotes[q.qid])continue;
-  if(state.cbtFilter==='bookmark'&&!progress.bookmarks[q.qid])continue;
-  const n=state.cbtPicks[q.qid];
-  if(n!=null&&Number(q.answer)!==n)srQNotifyMiss(srQKey(q.qid,true));
- }
 }
 function srQPinButton(id,css){
  if(!id)return '';

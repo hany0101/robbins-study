@@ -10402,6 +10402,16 @@ function boardCellKey(pid,fid,table,row,col) {
  return ['tbl',pid,source,row,col].join(':');
 }
 
+// Replacing a toolbar label briefly widens the adjacent tab strip in WebKit.
+// Preserve its offset while switching between image and table controls.
+function setBoardToolLabel(id, label) {
+ const button = document.getElementById(id);
+ if (button.textContent === label) return;
+ const bar = document.getElementById('figThumbs'), left = bar.scrollLeft;
+ button.textContent = label;
+ if (bar.scrollLeft !== left) bar.scrollLeft = left;
+}
+
 function configureTableOriginal(pack,cur,table) {
  const btn=document.getElementById('btnTableOriginal');
  if (!btn) return;
@@ -10420,7 +10430,7 @@ function configureTableOriginal(pack,cur,table) {
   btn.setAttribute('aria-expanded','false');
   document.getElementById('tableOriginalStatus').hidden=true;
   document.getElementById('boardStage').classList.remove('table-original-folded');
-  document.getElementById('btnZoomFig').textContent='🔍 확대/맞춤';
+  setBoardToolLabel('btnZoomFig','🔍 확대/맞춤');
   return;
  }
  paintTableOriginal();
@@ -10438,7 +10448,7 @@ function paintTableOriginal() {
  document.getElementById('labelTableOriginal').textContent=view.open?'표 원본 접기':'표 원본 보기';
  const hasMarks=progress.customOcclusions?.[state.activeFigId]?.length || progress.inkStrokes?.['fig:'+state.activeFigId]?.length;
  document.getElementById('marksTableOriginal').textContent=!view.open&&hasMarks?'저장된 표시 있음':'';
- document.getElementById('btnZoomFig').textContent=view.open?'🔍 확대/맞춤':'🔍 원본 확대';
+ setBoardToolLabel('btnZoomFig',view.open?'🔍 확대/맞춤':'🔍 원본 확대');
  stage.classList.toggle('table-original-folded',!showImage);
  wrap.classList.toggle('zoomed',view.zoomed);
  wrap.style.display=showImage?'inline-block':'none';
@@ -10475,19 +10485,51 @@ function toggleTableOriginal(force) {
  paintTableOriginal();
 }
 
+function renderFigureTabs(pack) {
+ const bar = document.getElementById('figThumbs');
+ const figs = pack.figures || {};
+ const figKeys = Object.keys(figs);
+ const page = bookPages(pack).enabled && activeBookPage(pack);
+ if(page){
+  const related=new Set(uniqueRefs(page,'figs'));
+  figKeys.sort((a,b)=>Number(related.has(b))-Number(related.has(a)));
+ }
+ // WebKit resets horizontal scroll when the entire strip is replaced.
+ const sameList = bar.dataset.packId === pack.packId && bar.children.length === figKeys.length &&
+  figKeys.every((id,i) => bar.children[i].dataset.figure === id);
+ if (!sameList) {
+  bar.dataset.packId = pack.packId;
+  bar.replaceChildren(...figKeys.map(id => {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.className = 'fig-pill';
+   button.dataset.figure = id;
+   button.onclick = () => setActiveFig(id);
+   return button;
+  }));
+  bar.scrollLeft = 0;
+ }
+ const previous = bar.querySelector('.active');
+ let selected;
+ figKeys.forEach((id,i) => {
+  const button = bar.children[i], label = figs[id].label || id;
+  if (button.textContent !== label) button.textContent = label;
+  const active = id === state.activeFigId;
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', String(active));
+  if (active) selected = button;
+ });
+ // Reveal only the clipped edge of a newly selected tab, never scroll the reader.
+ if (selected && selected !== previous && bar.clientWidth) {
+  const tab = selected.getBoundingClientRect(), bounds = bar.getBoundingClientRect();
+  if (tab.left < bounds.left) bar.scrollLeft += tab.left - bounds.left;
+  else if (tab.right > bounds.right) bar.scrollLeft += tab.right - bounds.right;
+ }
+}
+
 function renderLeftBoard() {
  const pack = getActivePack();
  const figs = pack.figures || {};
- const figKeys = Object.keys(figs);
- if(bookPages(pack).enabled && activeBookPage(pack)){
-  const related=new Set(uniqueRefs(activeBookPage(pack),'figs'));
-  figKeys.sort((a,b)=>Number(related.has(b))-Number(related.has(a)));
- }
- document.getElementById('figThumbs').innerHTML = figKeys.map(fid => {
- const f = figs[fid];
- return `<button class="fig-pill ${fid===state.activeFigId?'active':''}" onclick="setActiveFig('${fid}')">${escapeHtml(f.label || fid)}</button>`;
- }).join('');
-
  const cur = figs[state.activeFigId];
  const wrap = document.getElementById('figWrap');
  const capBox = document.getElementById('figCaptionBox');
@@ -10498,6 +10540,7 @@ function renderLeftBoard() {
  const rejected=!!cur?.htmlTable && !grid;
  if (!grid) tblBox.replaceChildren();
  configureTableOriginal(pack,cur,textTable);
+ renderFigureTabs(pack);
 
  if (!cur) {
  const prior=document.getElementById('figExamBar');if(prior){prior.style.display='none'; prior.innerHTML='';}
@@ -10505,7 +10548,7 @@ function renderLeftBoard() {
  tblBox.style.display = 'none';
  capBox.className = 'caption-box';
  capBox.textContent = bookPages(pack).enabled?'이 주제에 연결된 도판이 없습니다. 위에서 다른 도판을 선택할 수 있습니다.':'이 문단에 연결된 도판이 없습니다.';
- if(!figKeys.length)capBox.textContent='이 절에는 도판이 없습니다.';
+ if(!Object.keys(figs).length)capBox.textContent='이 절에는 도판이 없습니다.';
  return;
  }
 
@@ -11372,7 +11415,7 @@ function toggleGlobalTrans() {
 function toggleBlindCaption() {
  state.blindCaption = !state.blindCaption;
  state.captionPeeked = false;
- document.getElementById('btnBlindCap').textContent = state.blindCaption ? '🙈 주석 숨김중' : '👁 주석 표시중';
+ setBoardToolLabel('btnBlindCap',state.blindCaption ? '🙈 주석 숨김중' : '👁 주석 표시중');
  renderLeftBoard();
 }
 function handleCaptionClick() {

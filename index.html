@@ -340,7 +340,9 @@ h1,h2,h3,h4 { color:var(--navy-dark); line-height:1.4; font-weight:760; letter-s
 .home-part-tabs .chip-btn { border:0; background:transparent; font-size:13px; padding:8px 14px; border-radius:9px; }
 .home-part-tabs .chip-btn.active { background:var(--card); color:var(--blue); box-shadow:var(--shadow); }
 .home-sec-head>.chip-btn { min-height:39px; }
-.home-ch-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
+/* Complete the selected row with the next cards, even when the column count changes. */
+.home-ch-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); grid-auto-flow:row dense; gap:14px; }
+.home-ch-grid > .home-expanded-panel { grid-column:1 / -1; min-width:0; margin-bottom:0; }
 .home-ch-card { display:flex; flex-direction:column; gap:16px; padding:18px; }
 .home-ch-card>div:last-child { margin-top:auto; border-top:1px solid var(--line); padding-top:11px; color:var(--muted)!important; font-weight:550!important; font-size:12px!important; }
 .home-ch-card>div:last-child span+span { font-weight:680; color:var(--blue); }
@@ -9250,33 +9252,26 @@ async function selectHomeChapter(chId) {
  cancelBoardLink();
  invalidateSummaryRequest();
  const cid = String(chId || '').toLowerCase();
- if(!state.packsMeta.length && pendingCatalog){
+ const waiting = !state.packsMeta.length && pendingCatalog;
+ if(waiting){
   homeChapterChosen=true;
   state.homeSelectedChId=cid;
-  try{await pendingCatalog.promise;}catch(_){return;}
-  if(ticket!==sectionIntent)return;
-  if(getUploadedChaptersMap()[cid]?.length){
-   document.getElementById('homeExpandedPanel')?.scrollIntoView({block:'nearest'});
-   return;
-  }
+  try{await waiting.promise;}catch(_){return;}
+  if(ticket!==sectionIntent || state.activeView!=='home')return;
  }
  const chMap = getUploadedChaptersMap();
  if (!chMap[cid] || !chMap[cid].length) {
   showToast('아직 업로드되지 않은 단원입니다.');
   return;
  }
- if (state.homeSelectedChId === cid) {
-  state.homeSelectedChId = '';
-  renderHomeView();
-  return;
- }
  homeChapterChosen=true;
- state.homeSelectedChId = cid;
- renderHomeView();
- ensureChapterLoaded(cid).then(ok => { if (ok && state.activeView === 'home') renderHomeView(); });
- setTimeout(() => {
-  document.getElementById('homeExpandedPanel')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
- }, 40);
+ const collapse = !waiting && state.homeSelectedChId === cid;
+ state.homeSelectedChId = collapse ? '' : cid;
+ renderHomeView(cid);
+ if (collapse) return;
+ // The outline is already visible. Prefetch without shifting it with a loading bar.
+ const ok = await ensureChapterLoaded(cid, true);
+ if (ok && ticket === sectionIntent && state.activeView === 'home' && state.homeSelectedChId === cid) renderHomeView(cid);
 }
 
 function formatRelativeTimeKo(ts) {
@@ -9288,9 +9283,13 @@ function formatRelativeTimeKo(ts) {
  return `${Math.floor(diffSec / 86400)}일 전`;
 }
 
-function renderHomeView() {
+function renderHomeView(anchorId = '') {
  const wrap = document.getElementById('homeWrap');
  if (!wrap) return;
+ const pane = document.getElementById('pane-home');
+ // Measure at render time, so a late response never restores an old scroll position.
+ const anchorTop = () => wrap.querySelector('[data-home-chapter="' + CSS.escape(anchorId) + '"]')?.getBoundingClientRect().top;
+ const before = anchorId && pane?.clientHeight ? anchorTop() : undefined;
 
  const chMap = readerLayout().chapters;
  const uploadedChIds = Object.keys(chMap).sort();
@@ -9376,7 +9375,7 @@ function renderHomeView() {
     </div>
     <div class="home-review-actions">
      <button type="button" class="chip-btn chapter-link" onclick="openChapterSummary(state.homeSelectedChId)">단원 핵심 요약</button>
-     <button class="chip-btn" onclick="invalidateSummaryRequest();state.homeSelectedChId='';renderHomeView()">접기 ▴</button>
+     <button type="button" class="chip-btn" onclick="selectHomeChapter(state.homeSelectedChId)">접기 ▴</button>
     </div>
    </div>
    <div class="home-sec-list">${secItemsHtml}</div>
@@ -9405,7 +9404,7 @@ function renderHomeView() {
   const isSel = state.homeSelectedChId === c.id;
   const cardSum = metas.reduce((a, m) => a + (m.cardCount || 0), 0);
   const qSum = metas.reduce((a, m) => a + (m.qCount || 0), 0);
-  return `<div class="home-ch-card ${isReady ? 'ready' : 'locked'} ${isSel ? 'selected' : ''}" onclick="${isReady || waiting ? `selectHomeChapter('${c.id}')` : ''}">
+  return `<div class="home-ch-card ${isReady ? 'ready' : 'locked'} ${isSel ? 'selected' : ''}" data-home-chapter="${attrText(c.id)}" onclick="${isReady || waiting ? 'selectHomeChapter(this.dataset.homeChapter)' : ''}">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
     <span class="ch-num-badge">Ch ${String(c.num).padStart(2, '0')}</span>
     <span class="ch-status-pill ${isReady ? 'on' : 'off'}">${isReady ? `학습 가능 · ${metas.length}개 절` : waiting?'목차 확인 중':'준비 중'}</span>
@@ -9418,7 +9417,7 @@ function renderHomeView() {
     <span>${isReady ? `문단 ${cardSum} · 문제 ${qSum}` : waiting?'':'업로드 대기'}</span>
     ${isReady ? `<span>${isSel ? '펼쳐짐 ▴' : '절 보기 ▾'}</span>` : ''}
    </div>
-  </div>`;
+  </div>${isSel && isReady ? expandedHtml : ''}`;
  }).join('');
 
  wrap.innerHTML = `
@@ -9467,8 +9466,6 @@ function renderHomeView() {
    </div>
   </div>
 
-  ${expandedHtml}
-
   <div class="home-sec-head">
    <div class="home-part-tabs">
     <button class="chip-btn ${state.homeGroupFilter==='all'?'active':''}" onclick="state.homeGroupFilter='all';renderHomeView()">전체 단원 (29)</button>
@@ -9483,6 +9480,11 @@ function renderHomeView() {
    ${chGridHtml || '<div style="grid-column:1/-1;text-align:center;padding:30px;color:var(--muted);">표시할 단원이 없습니다.</div>'}
   </div>
  `;
+ // Removing an earlier row's panel must not move the newly tapped chapter.
+ if (before !== undefined) {
+  const after = anchorTop();
+  if (after !== undefined && Math.abs(after - before) > 0.5) pane.scrollTop += after - before;
+ }
 }
 
 // ==================== HIERARCHICAL TOC DRAWER (CHAPTER -> SECTION -> PARAGRAPH) ====================
@@ -10174,7 +10176,7 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    if(removed.size)await dropCachedChapters(removed);
    if(!current())return false;
    updateTopNavigationUi();
-   if(state.activeView==='home')renderHomeView();
+   if(state.activeView==='home')renderHomeView(homeChapterChosen ? state.homeSelectedChId : '');
    if(tocOpen)renderTocDrawer();
    if(catalogOnly)return true;
    const cached=chapterMatches(targetCh,groups[targetCh]);

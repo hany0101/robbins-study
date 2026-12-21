@@ -1,0 +1,31 @@
+/* One chapter, two levels. Each branch expands in place. */
+.home-expanded-panel .home-sec-list{display:flex;flex-direction:column;gap:8px}
+.reader-branch{background:var(--surface);border:1px solid var(--border);color:var(--ink);min-width:0}
+.toc-sec-col .reader-branch{margin:0 0 10px}
+.tree-toggle,.tree-jump{display:flex;align-items:center;gap:12px;width:100%;margin:0;text-align:left;white-space:normal;overflow-wrap:anywhere;background:transparent;color:var(--ink);border:0;box-shadow:none;cursor:pointer;line-height:1.45}
+.tree-toggle{min-height:56px;padding:10px 15px;font-size:14px;font-weight:730}
+.tree-title{flex:1;min-width:0}
+.tree-toggle small{color:var(--muted);font-weight:560;font-size:12px}
+.tree-arrow{width:8px;height:8px;margin:0 5px 4px 2px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
+.tree-toggle[aria-expanded=true] .tree-arrow{transform:rotate(225deg);margin-bottom:-4px}
+.tree-toggle[aria-expanded=true]{border-bottom:1px solid var(--border);color:var(--blue)}
+.reader-branch.reading>.tree-toggle{box-shadow:inset 3px 0 var(--blue)}
+.tree-children[hidden]{display:none!important}
+.tree-children{margin:8px 10px 10px 26px;border-left:2px solid var(--border);padding-left:10px}
+.tree-children .toc-sec-card:last-child{margin-bottom:0}
+.home-sec-list .tree-children:not(.with-links),.home-sec-list .tree-jumps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:7px}
+.tree-jumps{padding:6px 0 0}
+.tree-jump{padding:10px 12px;align-items:baseline;background:var(--soft);font-size:13.5px;font-weight:620;min-height:44px}
+.tree-jump span{flex:none;color:var(--blue);font-variant-numeric:tabular-nums}
+.tree-children.with-links .home-sec-item{padding-block:8px}
+.tree-children .home-sec-title,.home-sec-body,.toc-sec-row{overflow-wrap:anywhere}
+.tree-toggle:focus-visible,.tree-jump:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+@media (hover:hover){.tree-toggle:hover,.tree-jump:hover{background:var(--blue-bg);color:var(--blue)}}
+@media(max-width:660px){
+ .tree-children{margin:6px 6px 7px 12px;padding-left:6px}
+ .tree-toggle{padding:9px 10px;gap:8px}
+ .tree-toggle small{font-size:11px}
+ .tree-jump{font-size:13px}
+ .toc-sec-col .toc-sec-row{flex-wrap:wrap;padding:10px}
+ .toc-sec-col .toc-sec-row>div:first-child{min-width:min(170px,100%)!important}
+}

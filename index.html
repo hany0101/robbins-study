@@ -3299,6 +3299,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 .review-title select.review-source{min-width:0;max-width:120px;overflow:hidden;text-overflow:ellipsis}
 
 </style>
+<link rel="stylesheet" href="./section-tree.css?v=4">
 </head>
 <body>
 <dialog id="boardLinkStatus" aria-labelledby="boardLinkTitle" aria-describedby="boardLinkMessage">
@@ -3728,6 +3729,8 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 <div class="toast" id="toastMsg"></div>
 
 <script src="./reading-16-21.js"></script>
+<script src="./reading-22-29.js?v=4"></script>
+<script src="./section-tree.js?v=4"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -6684,7 +6687,7 @@ function parseCleanSectionParts(partTitle, fallbackIdx) {
  // Format e.g. "01 · 1-1. The Genome: Noncoding DNA & Histone" or "Part 02 · 1. The Genome..."
  let numStr = fallbackIdx ? String(fallbackIdx).padStart(2, '0') : '';
  let cleanTitle = raw;
- const m1 = raw.match(/^(\d{1,2})\s*·\s*(.+)$/);
+ const m1 = raw.match(/^(\d{1,2}(?:-\d{1,2})?)\s*·\s*(.+)$/);
  const m2 = raw.match(/^Part\s*(\d{1,2})\s*·\s*(.+)$/i);
  if (m1) {
   numStr = m1[1].padStart(2, '0');
@@ -7123,13 +7126,13 @@ function bookSliceForQuestion(c,qid) {
  const extra=row?.[5]?.[key] ?? row?.[5]?.[key.replace(/^PX:.*_EXP0*(\d+)$/,'e$1')];
  if(Number.isInteger(extra))return extra;
  const slot=(c.relatedQids||[]).indexOf(qid);
- return rule && slot>=0 ? Number(rule[1][slot])||0 : 0;
+ return rule && slot>=0 ? Number(rule[1]?.[slot])||0 : 0;
 }
 function bookPages(pack) {
  const cards=pack.cards||[];
  if(pageCache.has(cards))return pageCache.get(cards);
  const pages=[], index=[];
- const enabled=/^ch(?:0[1-9]|1[0-9]|2[01])$/.test(pack.chapterId);
+ const enabled=/^ch(?:0[1-9]|1[0-9]|2[0-9])$/.test(pack.chapterId);
  cards.forEach((c,i)=>{
   const rule=enabled && bookRow(c);
   const [group,styles,cuts=[],routing]=rule||[0,'b'];
@@ -7175,6 +7178,7 @@ function focusBookPart(){
  if(!stage)return;
  stage.scrollTop=0;
  const pos=state.activePageIndex;
+ if(getActivePack().packOrder>=2200 && stage.querySelector('.exam-point-box'))return;
  const page=activeBookPage();
  if(!page || page.pieces[0].i===pos || inSectionReview())return;
  const hit=stage.querySelector(`.book-body [data-source-index="${pos}"]`);
@@ -8499,7 +8503,7 @@ function readingSections(metas) {
  // Join the numbered parts of each parent section. Preserve the raw
  // section ID and source offsets used by saved notes and question links.
  const spec=currentReading?.sections;
- if(metas.length && spec && metas.every(m=>spec[m.packOrder] && /^ch(?:1[6-9]|2[01])$/.test(m.chapterId))){
+ if(metas.length && spec && metas.every(m=>spec[m.packOrder] && /^ch(?:1[6-9]|2[0-9])$/.test(m.chapterId) && (m.packOrder<2200 || window.readerTreeIndex?.ids[m.packOrder]===boardTitleKey(m.packId)))){
   const result=[];
   for(const m of metas){
    const [number,name]=spec[m.packOrder];
@@ -8561,6 +8565,13 @@ function readingSections(metas) {
  });
 }
 
+// Keep the existing one-level list if the optional navigation asset fails to load.
+if(typeof window.treeSections!=='function'){
+ window.treeSections=(metas,area,render)=>metas.map((m,i)=>render(m,i,parseCleanSectionParts(m.partTitle,i+1))).join('');
+ window.applySectionNumbers=rows=>rows;
+ window.readerBranches=new Map();
+ window.treeInfo=()=>null;
+}
 let readerLayoutCache;
 function readerLayout(){
  const prior=readerLayoutCache;
@@ -8568,7 +8579,7 @@ function readerLayout(){
  const chapters={}, positions=new Map(), views=new Map();
  const raw=new Map(state.packs.map(p=>[p.packId,p]));
  for(const [cid,metas] of Object.entries(getUploadedChaptersMap())){
-  chapters[cid]=readingSections(metas);
+  chapters[cid]=applySectionNumbers(readingSections(metas));
   for(const group of chapters[cid]){
    let offset=0;
    for(const m of group.members){
@@ -9406,8 +9417,7 @@ function renderHomeView(anchorId = '') {
   const chQsSum = metas.reduce((a, m) => a + (m.qCount || 0), 0);
   const chBqsSum = metas.reduce((a, m) => a + (m.bqCount || 0), 0);
 
-  const secItemsHtml = metas.map((m, idx) => {
-   const sp = parseCleanSectionParts(m.partTitle, idx + 1);
+  const secItemsHtml = treeSections(metas,'home',(m,idx,sp)=>{
    const isCur = (res && res.packId === m.packId) || (!res && state.activePackId === m.packId);
    const metaParts = [`문단 ${m.cardCount || 0}`];
    if (m.figCount) metaParts.push(`도판 ${m.figCount}`);
@@ -9424,7 +9434,7 @@ function renderHomeView(anchorId = '') {
      <button class="mini-tab-btn" onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'cbt', '${escapeHtml(selCh)}')" title="예상·리뷰 문제 바로가기">문제</button>
     </div>
    </div>`;
-  }).join('');
+  });
 
   expandedHtml = `<div class="home-expanded-panel" id="homeExpandedPanel">
    <div class="home-exp-head">
@@ -9555,6 +9565,10 @@ function openTocDrawer() {
  exitAllEditModes();
  const pack = getActivePack();
  const chMap = getUploadedChaptersMap();
+ if(state.activeView==='study' && pack?.chapterId){
+  const branch=window.readerTreeIndex?.outline[pack.packOrder];
+  if(branch)readerBranches.set('toc-'+pack.chapterId+'-'+branch[0],true);
+ }
  const curCh = (state.activeView==='home' && state.homeSelectedChId && chMap[state.homeSelectedChId]) ?
   state.homeSelectedChId : (pack && pack.chapterId && pack.chapterId !== 'guide')
   ? String(pack.chapterId).toLowerCase()
@@ -9713,8 +9727,7 @@ function renderTocDrawer() {
   return;
  }
 
- secCol.innerHTML = `<button type="button" class="toc-chapter-link" onclick="openChapterSummary(state.tocSelectedChId)">단원 핵심 요약<small>전체 ${metas.length}개 절</small></button>`+metas.map((m, idx) => {
-  const sp = parseCleanSectionParts(m.partTitle, idx + 1);
+ secCol.innerHTML = `<button type="button" class="toc-chapter-link" onclick="openChapterSummary(state.tocSelectedChId)">단원 핵심 요약<small>전체 ${metas.length}개 절</small></button>`+treeSections(metas,'toc',(m,idx,sp)=>{
   const isActPack = (state.activeView === 'study' && curPack && curPack.packId === m.packId);
   const isExpanded = !!state.tocExpandedPackIds[m.packId];
   const fullPack = readerLayout().view(m.packId);
@@ -9757,7 +9770,7 @@ function renderTocDrawer() {
    </div>
    ${outline.length ? `<div class="toc-para-list ${isExpanded ? 'open' : ''}">${parasHtml}</div>` : ''}
   </div>`;
- }).join('');
+ });
 }
 // ==================== PC SPLIT RESIZER, MOBILE VIEW MODES & KEYBOARD SHORTCUTS ====================
 const LS_SPLIT_W = 'robbins_split_w_v1';
@@ -11645,8 +11658,8 @@ function boardTitleKey(title){
 // Old CBT tabs can send pre-update pack and card numbers. Consult the
 // same site's current destinations, retaining an explicit alternative.
 async function upgradeBoardLink(target){
- const address=new URL('lecture-links.js?reader=3',CBT_SITE_URL);
- const revised=/^ch(?:1[6-9]|2[01])$/.test(target.chapter);
+ const address=new URL('lecture-links.js?reader=4',CBT_SITE_URL);
+ const revised=/^ch(?:1[6-9]|2[0-9])$/.test(target.chapter);
  if(!target.qid || (target.sig!=null && (!revised || currentReading?.cards[target.sig])) || location.origin!==address.origin)return target;
  let timer;
  try {
@@ -11733,6 +11746,9 @@ function showBoardOutline(chapter,packId,missing) {
  openTocDrawer();
  state.tocSelectedChId=chapter;
  state.tocExpandedPackIds=packId?{[packId]:true}:{};
+ const anchor=readerLayout().positions.get(packId)?.group;
+ const branch=anchor && treeInfo(anchor);
+ if(branch)readerBranches.set('toc-'+chapter+'-'+branch[0],true);
  renderTocDrawer();
  const drawer=document.getElementById('tocDrawerModal');
  const sections=document.getElementById('tocSecCol');

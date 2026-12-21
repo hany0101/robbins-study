@@ -308,7 +308,7 @@ h1,h2,h3,h4 { color:var(--navy-dark); line-height:1.4; font-weight:760; letter-s
   background:var(--card); border:1px solid var(--border); border-radius:16px; box-shadow:var(--shadow);
 }
 .home-stat-card { display:flex; flex-direction:column; justify-content:flex-start; align-items:flex-start; gap:5px; padding:17px 19px; }
-.home-stat-card.clickable,.home-ch-card.ready,.home-sec-item { cursor:pointer; }
+.home-stat-card.clickable,.home-ch-card.ready,.home-ch-card.direct,.home-sec-item { cursor:pointer; }
 .home-stat-lbl { color:var(--blue); font-size:13px; font-weight:670; }
 .home-stat-card:nth-child(2) .home-stat-lbl { color:var(--green); }
 .home-stat-card:nth-child(3) .home-stat-lbl { color:var(--crimson); }
@@ -3212,7 +3212,9 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 .reader-load[hidden],.reader-load [hidden]{display:none!important}
 .reader-load{display:flex;align-items:center;gap:14px;flex:none;min-height:43px;padding:8px clamp(14px,2vw,32px);background:var(--surface);color:var(--ink);border-bottom:1px solid var(--border);font:650 13px/1.45 var(--ui,system-ui);letter-spacing:-.02em}
 .reader-load .load-meter{flex:1;height:6px;min-width:62px;background:var(--border);position:relative;overflow:hidden}
-.reader-load .load-meter::before{content:'';display:block;width:36%;height:100%;background:#2868ab;animation:reader-load-run 1.4s ease-in-out infinite alternate}
+.reader-load .load-meter::before{content:'';display:block;width:var(--loaded,0%);height:100%;background:#2868ab;transition:width .35s ease}
+.reader-load .load-percent{white-space:nowrap;color:var(--blue);font-weight:700;font-variant-numeric:tabular-nums}
+.reader-load .load-label{min-width:0;overflow-wrap:anywhere}
 .reader-load time{min-width:3.4ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .reader-load[data-phase=done] .load-meter::before{animation:none;width:100%;background:#238a71}
 .reader-load[data-phase=failed] .load-label{flex:1;word-break:keep-all}
@@ -3220,8 +3222,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 .reader-load .load-dismiss{padding:4px 8px;border:none;font-size:17px;line-height:1.1}
 :root[data-read-theme=dark] .reader-load .load-meter::before{background:#8dbdf5}
 :root[data-read-theme=dark] .reader-load[data-phase=done] .load-meter::before{background:#67c9b2}
-@keyframes reader-load-run{from{transform:translateX(0)}to{transform:translateX(178%)}}
-@media(prefers-reduced-motion:reduce){.reader-load .load-meter::before{animation:none;width:100%;opacity:.68}}
+@media(prefers-reduced-motion:reduce){.reader-load .load-meter::before{transition:none}}
 @media(max-width:630px){
  .reader-load{gap:6px 10px;flex-wrap:wrap;padding:8px 13px;font-size:12.5px}
  .reader-load .load-label{flex:1;min-width:0}
@@ -3381,7 +3382,8 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  </header>
  <div class="reader-load" hidden>
   <span class="load-label" role="status" aria-live="polite" aria-atomic="true"></span>
-  <div class="load-meter" role="progressbar"></div>
+  <div class="load-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+  <span class="load-percent" aria-hidden="true"></span>
   <time aria-label="경과 시간"></time>
   <button type="button" class="load-retry" hidden>다시 시도</button>
   <button type="button" class="load-dismiss" aria-label="불러오기 알림 닫기" hidden>×</button>
@@ -3541,7 +3543,8 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
  </div>
  <div class="reader-load" hidden>
   <span class="load-label" role="status" aria-live="polite" aria-atomic="true"></span>
-  <div class="load-meter" role="progressbar"></div>
+  <div class="load-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"></div>
+  <span class="load-percent" aria-hidden="true"></span>
   <time aria-label="경과 시간"></time>
   <button type="button" class="load-retry" hidden>다시 시도</button>
   <button type="button" class="load-dismiss" aria-label="불러오기 알림 닫기" hidden>×</button>
@@ -8813,7 +8816,10 @@ function recordLastPosition() {
 
 let homeChapterChosen=false;
 const chapterRequests = new Map();
-let driveSignature='', expectedFiles=0;
+let driveSignature='', expectedFiles=0, catalogUnavailable=false;
+function allowChapterRequest(){
+ return !!getEffectiveApiUrl() && (catalogUnavailable || !!pendingCatalog || !readerDatabaseReady);
+}
 function storeDriveCatalog(){
  try{localStorage.setItem(LS_MANIFEST, JSON.stringify(state.packsMeta));}
  catch(_){try{localStorage.removeItem(LS_MANIFEST);}catch(_){}}
@@ -8880,10 +8886,11 @@ function chapterPayload(cid, metas, packs) {
  }
  return fresh;
 }
-// A chapter is returned as a single JSON document. Show real elapsed time
-// during the wait instead of inventing percentages for the Drive scan.
+// Apps Script sends a single response without server-side progress events.
+// Label the wait as an estimate. Only validated results can reach 100%.
 const readerLoad=(()=>{
  const panels=[...document.querySelectorAll('.reader-load')];
+ const durations=new Map();
  let entry=null,serial=0,timer,closeTimer;
  const active=token=>entry && entry.token===token && entry.epoch===userEpoch;
  function hide(){
@@ -8896,7 +8903,27 @@ const readerLoad=(()=>{
   if(entry.epoch!==userEpoch){hide();return;}
   const seconds=Math.floor((performance.now()-entry.start)/1000);
   const str=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
-  for(const panel of panels)panel.querySelector('time').textContent=str;
+  const elapsed=(performance.now()-entry.since)/1000;
+  const done=entry.phase==='done',failed=entry.phase==='failed';
+  const pct=done?100:Math.floor(94*elapsed/(elapsed+entry.estimate*0.47));
+  const text=done?'100%':'예상 '+pct+'%';
+  for(const panel of panels){
+   panel.querySelector('time').textContent=str;
+   if(!done && !failed && !entry.cid && elapsed>=25){
+    const label=panel.querySelector('.load-label');
+    const hint='목차 갱신 중 · 홈에서 단원을 먼저 열 수 있습니다';
+    if(label.textContent!==hint)label.textContent=hint;
+   }
+   const value=panel.querySelector('.load-percent'),meter=panel.querySelector('.load-meter');
+   value.hidden=failed;
+   value.textContent=text;
+   meter.style.setProperty('--loaded',pct+'%');
+   if(failed){
+    meter.removeAttribute('aria-valuenow');meter.removeAttribute('aria-valuetext');
+   }else{
+    meter.setAttribute('aria-valuenow',String(pct));meter.setAttribute('aria-valuetext',text);
+   }
+  }
  }
  function paint(token,phase,label){
   if(!active(token))return;
@@ -8909,7 +8936,6 @@ const readerLoad=(()=>{
    const meter=panel.querySelector('.load-meter');
    meter.hidden=fail;
    meter.setAttribute('aria-label',label);
-   if(done)meter.setAttribute('aria-valuenow','100');else meter.removeAttribute('aria-valuenow');
    panel.querySelector('.load-retry').hidden=!fail;
    panel.querySelector('.load-dismiss').hidden=!fail;
   }
@@ -8923,7 +8949,9 @@ const readerLoad=(()=>{
   const start=keep?entry.start:performance.now();
   hide();
   const token=++serial;
-  entry={token,cid,start,epoch:userEpoch};
+  const count=cid?(getUploadedChaptersMap()[cid]?.length||15):0;
+  const estimate=durations.get(cid) || (cid ? 10+0.85*count : 14);
+  entry={token,cid,start,epoch:userEpoch,since:performance.now(),estimate};
   paint(token,phase,label);
   timer=setInterval(time,1000);
   return token;
@@ -8931,7 +8959,11 @@ const readerLoad=(()=>{
  function finish(token,ok,count){
   if(!active(token))return;
   const name=entry.cid?entry.cid.toUpperCase()+' 단원':'목차';
-  paint(token,ok?'done':'failed',ok?name+' 불러오기 완료'+(count?' · '+count+'개 절':''):name+' 불러오기 실패');
+  const seconds=(performance.now()-entry.since)/1000;
+  if(ok && seconds>1 && seconds<120)durations.set(entry.cid,seconds);
+  const scope=entry.cid?'':' · '+Object.keys(getUploadedChaptersMap()).length+'개 단원';
+  const help=entry.cid?'':state.packsMeta.length?' · 저장된 목차 사용 중':' · 홈에서 단원을 선택해 주세요';
+  paint(token,ok?'done':'failed',ok?name+' 불러오기 완료'+scope+(count?' · '+count+'개 절':''):name+' 불러오기 실패'+help);
  }
  for(const panel of panels){
   panel.querySelector('.load-dismiss').onclick=hide;
@@ -8939,7 +8971,8 @@ const readerLoad=(()=>{
    const retry=entry?.retry, cid=entry?.cid;
    hide();
    if(retry && retry.ticket===sectionIntent)retry.open();
-   else syncFromDrive(false,cid||'');
+   else if(cid)ensureChapterLoaded(cid);
+   else syncFromDrive(false);
   };
  }
  function retrySection(cid,ticket,open){
@@ -8961,7 +8994,7 @@ async function readDriveJson(url, timeout) {
 function requestCatalog(url) {
  const key=JSON.stringify([userEpoch,packCacheEpoch,url]);
  if(pendingCatalog?.key===key)return pendingCatalog.promise;
- const promise=readDriveJson(url+(url.includes('?')?'&':'?')+'action=manifest',180000)
+ const promise=readDriveJson(url+(url.includes('?')?'&':'?')+'action=manifest&_='+Date.now(),390000)
   .finally(()=>{if(pendingCatalog?.promise===promise)pendingCatalog=null;});
  pendingCatalog={key,promise};
  return promise;
@@ -8979,12 +9012,9 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
  if(!url)return false;
  const title=cid.toUpperCase()+' '+(getChapterCatalogEntry(cid)?.ko||'');
  const token=background?null:readerLoad.begin(cid,'checking',title+' · 목차 확인 중');
- if(pendingCatalog){
-  try{await pendingCatalog.promise;}catch(_){/* use the saved outline if available */}
- }
  for(let attempt=0;attempt<2 && current();attempt++){
   const metas=group();
-  if(!metas.length){readerLoad.finish(token,false);return false;}
+  if(!metas.length && !allowChapterRequest()){readerLoad.finish(token,false);return false;}
   if(chapterMatches(cid,metas,state.packs,requested)){readerLoad.finish(token,true,readerLayout().chapters[cid].length);return true;}
   const version=chapterVersion(metas);
   const key=JSON.stringify([account,epoch,url,cid,version]);
@@ -8994,7 +9024,8 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
    job=loadChapterSections(cid,metas,url,valid).finally(()=>chapterRequests.delete(key));
    chapterRequests.set(key,job);
   }
-  readerLoad.paint(token,'loading',title+' · '+readerLayout().chapters[cid].length+'개 절 불러오는 중');
+  const n=readerLayout().chapters[cid]?.length;
+  readerLoad.paint(token,'loading',title+(n?' · '+n+'개 절':'')+' 불러오는 중');
   const result=await job;
   if(!current())return false;
   // An update to a different chapter must not invalidate this response.
@@ -9015,12 +9046,38 @@ async function ensureChapterLoaded(chapterId, background=false, requested='') {
  if(current())readerLoad.finish(token,false);
  return false;
 }
+// A specific chapter can be read even while Drive rebuilds the full catalog.
+function directChapterOutline(cid,data) {
+ const packs=data.packs;
+ if(!Array.isArray(packs)||!packs.length||data.chapterId!==cid)return null;
+ const ids=new Set(),order=new Set();
+ const meta=[];
+ for(const p of packs){
+  if(!p?.packId?.startsWith(cid+'_') || chapterOf(p)!==cid || ids.has(p.packId) ||
+     !Number.isInteger(p.packOrder) || order.has(p.packOrder) ||
+     !Array.isArray(p.cards) || !p.cards.length || !p.cards.every(c=>c?.cardId))return null;
+  ids.add(p.packId);order.add(p.packOrder);
+  meta.push({...buildMetaFromPack(p),updated:revisionOf(p)||'direct:'+data.syncedAt});
+ }
+ meta.sort((a,b)=>a.packOrder-b.packOrder);
+ if(meta.some((m,i)=>m.packOrder!==Number(cid.slice(2))*100+i+1))return null;
+ return meta;
+}
 async function loadChapterSections(cid,metas,url,valid) {
  const path=url+(url.includes('?')?'&':'?')+'action=chapter&chapterId='+encodeURIComponent(cid);
  try{
   const d=await readDriveJson(path,105000);
   if(!valid() || !d?.ok || (d.chapterId && String(d.chapterId).toLowerCase()!==cid))return 'failed';
-  const fresh=chapterPayload(cid,metas,d.packs)||recoverOutline(cid,metas,d.packs);
+  const standalone=!metas.length;
+  if(standalone){
+   metas=directChapterOutline(cid,d);
+   if(!metas)return 'failed';
+  }
+  const fresh=chapterPayload(cid,metas,d.packs)||(!standalone && recoverOutline(cid,metas,d.packs));
+  if(standalone && fresh && chapterMatches(cid,metas,fresh)){
+   state.packsMeta=state.packsMeta.concat(metas).sort((a,b)=>a.packOrder-b.packOrder);
+   storeDriveCatalog();
+  }
   if(!fresh || !chapterMatches(cid,getUploadedChaptersMap()[cid],fresh))return 'mismatch';
   // Resolve position after the request, since the reader might have navigated.
   const visible=getActivePack(),activeId=state.activePackId;
@@ -9256,12 +9313,11 @@ async function selectHomeChapter(chId) {
  cancelBoardLink();
  invalidateSummaryRequest();
  const cid = String(chId || '').toLowerCase();
- const waiting = !state.packsMeta.length && pendingCatalog;
+ const waiting = !getUploadedChaptersMap()[cid]?.length && allowChapterRequest();
  if(waiting){
   homeChapterChosen=true;
   state.homeSelectedChId=cid;
-  try{await waiting.promise;}catch(_){return;}
-  if(ticket!==sectionIntent || state.activeView!=='home')return;
+  if(!await ensureChapterLoaded(cid) || ticket!==sectionIntent || state.activeView!=='home')return;
  }
  const chMap = getUploadedChaptersMap();
  if (!chMap[cid] || !chMap[cid].length) {
@@ -9404,21 +9460,21 @@ function renderHomeView(anchorId = '') {
  const chGridHtml = catalogList.map(c => {
   const metas = chMap[c.id] || [];
   const isReady = metas.length > 0;
-  const waiting=!uploadedChIds.length && !readerDatabaseReady;
+  const waiting=!isReady && allowChapterRequest();
   const isSel = state.homeSelectedChId === c.id;
   const cardSum = metas.reduce((a, m) => a + (m.cardCount || 0), 0);
   const qSum = metas.reduce((a, m) => a + (m.qCount || 0), 0);
-  return `<div class="home-ch-card ${isReady ? 'ready' : 'locked'} ${isSel ? 'selected' : ''}" data-home-chapter="${attrText(c.id)}" onclick="${isReady || waiting ? 'selectHomeChapter(this.dataset.homeChapter)' : ''}">
+  return `<div class="home-ch-card ${isReady ? 'ready' : waiting ? 'direct' : 'locked'} ${isSel ? 'selected' : ''}" data-home-chapter="${attrText(c.id)}" onclick="${isReady || waiting ? 'selectHomeChapter(this.dataset.homeChapter)' : ''}">
    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
     <span class="ch-num-badge">Ch ${String(c.num).padStart(2, '0')}</span>
-    <span class="ch-status-pill ${isReady ? 'on' : 'off'}">${isReady ? `학습 가능 · ${metas.length}개 절` : waiting?'목차 확인 중':'준비 중'}</span>
+    <span class="ch-status-pill ${isReady ? 'on' : 'off'}">${isReady ? `학습 가능 · ${metas.length}개 절` : waiting?'단원별 받기':'준비 중'}</span>
    </div>
    <div>
     <div class="home-ch-ko">${escapeHtml(c.ko)}</div>
     <div class="home-ch-en">${escapeHtml(c.en)}</div>
    </div>
    <div style="font-size:11.8px;font-weight:700;color:${isReady ? 'var(--blue)' : '#94a3b8'};display:flex;justify-content:space-between;align-items:center;">
-    <span>${isReady ? `문단 ${cardSum} · 문제 ${qSum}` : waiting?'':'업로드 대기'}</span>
+    <span>${isReady ? `문단 ${cardSum} · 문제 ${qSum}` : waiting?'이 단원만 불러오기':'업로드 대기'}</span>
     ${isReady ? `<span>${isSel ? '펼쳐짐 ▴' : '절 보기 ▾'}</span>` : ''}
    </div>
   </div>${isSel && isReady ? expandedHtml : ''}`;
@@ -9540,7 +9596,7 @@ async function selectTocChapter(chId) {
  state.tocSelectedChId = cid;
  renderTocDrawer();
  const chMap = getUploadedChaptersMap();
- if (chMap[cid] && chMap[cid].length) {
+ if (chMap[cid]?.length || allowChapterRequest()) {
   const loaded = await ensureChapterLoaded(cid);
   if (loaded && document.getElementById('tocDrawerModal')?.classList.contains('open')) {
    renderTocDrawer();
@@ -9565,7 +9621,7 @@ function renderTocDrawer() {
  const totalSecs = Object.values(chMap).reduce((s, a) => s + a.length, 0);
  if (badge) badge.textContent = `${uploadedChIds.length}개 챕터 · ${totalSecs}개 절`;
 
- if (!chMap[state.tocSelectedChId] && uploadedChIds.length && !state.tocShowAllChapters) {
+ if (!chMap[state.tocSelectedChId] && uploadedChIds.length && !state.tocShowAllChapters && !allowChapterRequest()) {
   state.tocSelectedChId = uploadedChIds[0];
  }
 
@@ -9575,7 +9631,7 @@ function renderTocDrawer() {
    chaptersToList.push({ id: cid, num: 99, group: 'extra', ko: chMap[cid][0]?.chapterTitle || cid.toUpperCase(), en: '' });
   }
  });
- if (!state.tocShowAllChapters && uploadedChIds.length) {
+ if (!state.tocShowAllChapters && uploadedChIds.length && !allowChapterRequest()) {
   chaptersToList = chaptersToList.filter(c => chMap[c.id] && chMap[c.id].length);
  }
 
@@ -9587,7 +9643,7 @@ function renderTocDrawer() {
     <div style="font-size:12.5px;font-weight:800;">Ch ${String(c.num).padStart(2, '0')} · ${escapeHtml(c.ko)}</div>
     <div class="toc-ch-sub" style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(c.en)}</div>
    </div>
-   <span style="font-size:11px;font-weight:800;background:${metas.length ? '#dbeafe' : '#e2e8f0'};color:${metas.length ? '#1e40af' : '#64748b'};padding:2px 7px;border-radius:999px;flex-shrink:0;">${metas.length ? metas.length + '절' : '대기'}</span>
+   <span style="font-size:11px;font-weight:800;background:${metas.length ? '#dbeafe' : '#e2e8f0'};color:${metas.length ? '#1e40af' : '#64748b'};padding:2px 7px;border-radius:999px;flex-shrink:0;">${metas.length ? metas.length + '절' : allowChapterRequest() ? '받기' : '대기'}</span>
   </button>`;
  }).join('');
 
@@ -9646,6 +9702,10 @@ function renderTocDrawer() {
 
  const metas = chMap[state.tocSelectedChId] || [];
  if (!metas.length) {
+  if(allowChapterRequest()){
+   secCol.innerHTML='<button type="button" class="chip-btn" onclick="selectTocChapter(state.tocSelectedChId)">이 단원만 불러오기</button>';
+   return;
+  }
   secCol.innerHTML = `<div style="text-align:center;padding:42px 16px;color:var(--muted);">
    <div style="font-size:15px;font-weight:800;margin-bottom:6px;">아직 업로드되지 않은 단원입니다.</div>
    <div style="font-size:13px;">새 단원 JSON 업로드 후 [🔄 새 단원 불러오기]를 누르면 즉시 활성화됩니다.</div>
@@ -10126,9 +10186,9 @@ async function resetChapterCache() {
    openHomeView();
    status.textContent = '새 단원을 받지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';
   } else if (!cleared || !persisted) {
-   status.textContent = '최신 단원을 불러왔습니다. 브라우저 저장소 일부를 비우지 못했습니다.';
+   status.textContent = '최신 목차를 불러왔습니다. 브라우저 저장소 일부를 비우지 못했습니다.';
   } else {
-   status.textContent = '최신 목차와 단원을 불러왔습니다. 로그인과 학습 기록은 유지됩니다.';
+   status.textContent = '목차를 갱신했습니다. 단원을 열면 본문을 받습니다. 로그인과 학습 기록은 유지됩니다.';
   }
  } finally { button.disabled = false; }
 }
@@ -10142,7 +10202,9 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
  const sep = url.includes('?') ? '&' : '?';
  try {
   // 1) Try v4 fast manifest + on-demand chapter fetch first
-  const mData = await requestCatalog(url);
+  const request = requestCatalog(url);
+  if(state.activeView==='home' && !catalogOnly)renderHomeView();
+  const mData = await request;
   if (!current()) return false;
   if (mData && mData.ok && Array.isArray(mData.packsMeta) && mData.packsMeta.length) {
    const meta = mData.packsMeta.slice();
@@ -10150,14 +10212,19 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    const byId = new Map(meta.map(m => [m.packId, m]));
    if (byId.size !== meta.length) throw new Error('Duplicate pack IDs in manifest');
    const signature=/^(\d+):\d+$/.exec(mData.signature||'');
-   driveSignature=signature?.[0]||'';
-   expectedFiles=signature?Number(signature[1]):meta.length;
-   if(expectedFiles>meta.length){
+   const revision=signature?.[0]||'';
+   const count=signature?Number(signature[1]):meta.length;
+   if(count>meta.length){
     // Only carry repairs for this exact server revision, across reloads.
-    const saved=state.packsMeta.filter(m=>m.updated==='recovered:'+driveSignature && !byId.has(m.packId));
-    if(meta.length+saved.length<=expectedFiles)meta.push(...saved);
+    const saved=state.packsMeta.filter(m=>m.updated==='recovered:'+revision && !byId.has(m.packId));
+    if(meta.length+saved.length<=count)meta.push(...saved);
    }
+   // Keep the last usable catalog if the server skipped any files during a scan.
+   if(meta.length!==count)throw new Error('Incomplete catalog');
    const availChs = [...new Set(meta.map(chapterOf))].sort();
+   driveSignature=revision;
+   expectedFiles=count;
+   catalogUnavailable=false;
 
    const active=getActivePack(), lp=progress.lastPosition;
    const tocOpen=document.getElementById('tocDrawerModal')?.classList.contains('open');
@@ -10172,10 +10239,9 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    const groups = getUploadedChaptersMap();
    // Show the new outline before downloading a chapter. Keep the last working
    // revision until a complete replacement is ready. Only prune deleted chapters.
-   const removed=new Set(),reload=[];
+   const removed=new Set();
    for(const cid of new Set(state.packs.filter(p=>p.packId!=='starter_guide').map(chapterOf))){
     if(!groups[cid]){if(meta.length>=expectedFiles)removed.add(cid);}
-    else if(cid!==targetCh && !chapterMatches(cid,groups[cid]))reload.push(cid);
    }
    if(removed.size)await dropCachedChapters(removed);
    if(!current())return false;
@@ -10183,17 +10249,15 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    if(state.activeView==='home')renderHomeView(homeChapterChosen ? state.homeSelectedChId : '');
    if(tocOpen)renderTocDrawer();
    if(catalogOnly)return true;
+   // On the dashboard the outline is the entire request. Load bodies on demand.
+   if(state.activeView==='home' && !preferredChapter && !incomingBoardLink && !tocOpen){
+    readerLoad.finish(token,true,readingOrder().length);
+    return true;
+   }
    const cached=chapterMatches(targetCh,groups[targetCh]);
    const ok=cached || await ensureChapterLoaded(targetCh);
    if(cached)readerLoad.finish(token,true,preferredChapter?readerLayout().chapters[targetCh]?.length:readingOrder().length);
    if(!current())return false;
-   const refreshRemaining=async()=>{
-    for(const cid of reload){
-     if(!current())break;
-     await ensureChapterLoaded(cid,true);
-    }
-   };
-   void refreshRemaining();
    if (!ok) {
     readerLoad.finish(token,false);
     return false;
@@ -10210,7 +10274,7 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    return true;
   }
 
-  if(catalogOnly)return false;
+  if(catalogOnly || mData?.serverType!=='robbins_cbt_unified_v3')throw new Error('No valid catalog');
   // 2) Graceful fallback to legacy v3 action=packs (works immediately even before Code.gs update!)
   const data = await readDriveJson(url+sep+'action=packs',180000);
   if (!current()) return false;
@@ -10224,7 +10288,12 @@ async function syncFromDrive(silent = false, preferredChapter = '', catalogOnly 
    return true;
   }
  } catch (_) { /* keep the previous catalog on connection errors */ }
- if(current())readerLoad.finish(token,false);
+ if(current()){
+  catalogUnavailable=true;
+  readerLoad.finish(token,false);
+  if(state.activeView==='home')renderHomeView();
+  if(document.getElementById('tocDrawerModal')?.classList.contains('open'))renderTocDrawer();
+ }
  return false;
 }
 

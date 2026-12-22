@@ -11236,7 +11236,17 @@ function toggleDdxItem(id) {
 }
 
 // TAB 3: EXPECTED & ROBBINS REVIEW CBT (4~8 CHOICES + FIGURE SUPPORT + SOURCE FILTER)
+function kspStem(q){
+ let value=escapeHtml(q.stem);
+ if(q.sourceOrigin==='ksp')for(const part of q.emphasis||[]){
+  if(part.tag!=='u'||!part.value)continue;
+  const term=escapeHtml(part.value);
+  if(value.split(term).length===2)value=value.replace(term,()=>'<u>'+term+'</u>');
+ }
+ return value;
+}
 function getQuestionSourceType(q) {
+ if (q?.sourceOrigin==='ksp' || /^KSP_/i.test(q?.qid||'')) return 'ksp';
  if (!q) return 'expected';
  if (q.sourceType === 'review' || /^RC4_/i.test(q.qid || '')) return 'review';
  return 'expected';
@@ -11275,6 +11285,7 @@ function numericChoiceRefs(q,value) {
  return s;
 }
 function quizExplanation(q,recall=false) {
+ if(getQuestionSourceType(q)==='ksp')return escapeHtml(q.explanation||'원문에 해설이 없습니다.').replace(/\r?\n/g,'<br>');
  const render=recall?srQRich:formatBodyHtml;
  const lines=value=>render(value).replace(/\r?\n/g,'<br>');
  // Older packs have the edition note on a separate line inside the explanation.
@@ -11319,8 +11330,12 @@ function cbtAttemptKey(pack, q) {
  return JSON.stringify([pack.chapterId, pack.packId, state.cbtMode, getQuestionSourceType(q), q.qid]);
 }
 
+function cbtEligible(pack) {
+ const questions=pack.questions||[];
+ return state.cbtMode==='exam'?questions.filter(q=>!q.examHoldReasons?.length):questions;
+}
 function visibleCbtQuestions(pack) {
- return (pack.questions || []).filter(q =>
+ return cbtEligible(pack).filter(q =>
   (state.cbtSourceFilter === 'all' || getQuestionSourceType(q) === state.cbtSourceFilter) &&
   (state.cbtFilter !== 'wrong' || progress.wrongNotes[q.qid]) &&
   (state.cbtFilter !== 'bookmark' || progress.bookmarks[q.qid]));
@@ -11371,7 +11386,8 @@ function renderCbtTab() {
   cbtBox.scrollTop = 0;
   state.activeCbtQid = null;
  }
- const allQs = pack.questions || [];
+ const allQs = cbtEligible(pack);
+ const kspTotal = allQs.filter(q => getQuestionSourceType(q) === 'ksp').length;
  const expectedTotal = allQs.filter(q => getQuestionSourceType(q) === 'expected').length;
  const reviewTotal = allQs.filter(q => getQuestionSourceType(q) === 'review').length;
  const packWrongCnt = allQs.filter(q => progress.wrongNotes[q.qid]).length;
@@ -11426,16 +11442,16 @@ function renderCbtTab() {
  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
  ${badgeHtml}
  ${noteBadgeHtml}
- <span style="font-size:12px;font-weight:700;color:var(--muted);">${escapeHtml(q.qid)}${q.section ? ' · ' + escapeHtml(q.section) : ''} ${wCnt?`<span style="color:var(--crimson);margin-left:4px;">(오답 ${wCnt}회)</span>`:''}</span>
+ <span style="font-size:12px;font-weight:700;color:var(--muted);">${escapeHtml(q.qid)}${q.section && sType!=='ksp' ? ' · ' + escapeHtml(q.section) : ''} ${wCnt?`<span style="color:var(--crimson);margin-left:4px;">(오답 ${wCnt}회)</span>`:''}</span>
  </div>
  <div style="display:flex;gap:5px;flex-wrap:wrap;">
  ${state.cbtMode==='exam'&&!revealed?'':srQPinButton(srQKey(q.qid,true),'chip-btn')}
- ${questionReports.control(q.qid,sType==='review'?'Robbins Review':'Robbins 예상',pack.chapterId,{number:(idx+1)+'번',part:pack.partTitle})}
+ ${questionReports.control(q.qid,sType==='ksp'?'학회 자가평가':sType==='review'?'Robbins Review':'Robbins 예상',pack.chapterId,{number:(idx+1)+'번',part:pack.partTitle})}
  ${wCnt ? `<button class="chip-btn" onclick="event.stopPropagation();clearWrongNote('${escapeHtml(q.qid)}')">✓ 오답 해제</button>` : ''}
  <button class="chip-btn" onclick="event.stopPropagation();toggleBookmark('${escapeHtml(q.qid)}')">${isBm?'🔖 관심문항 저장됨':'☆ 관심문항'}</button>
  </div>
  </div>
- <div class="q-stem">${pencilNumber(idx + 1, q, revealed && picked !== undefined ? picked === q.answer : null, true, state.cbtMode === 'study' || isActCard)} ${escapeHtml(q.stem)}</div>
+ <div class="q-stem">${pencilNumber(idx + 1, q, revealed && picked !== undefined ? picked === q.answer : null, true, state.cbtMode === 'study' || isActCard)} ${kspStem(q)}</div>
  ${qImgsHtml}
  ${opts}
  ${revealed ? `<div class="q-exp">
@@ -11453,7 +11469,7 @@ function renderCbtTab() {
  cbtBox.innerHTML = `
  <div class="cbt-toolbar-card">
  <div class="cbt-toolbar-row">
- <h3 style="margin:0;color:var(--ink);font-size:16.5px;">본문 확인 예상 & 로빈스 리뷰 문제 (${qs.length} / ${allQs.length}문항)</h3>
+ <h3 style="margin:0;color:var(--ink);font-size:16.5px;">단원별 문제 (${qs.length} / ${allQs.length}문항)</h3>
  <div style="display:flex;gap:5px;flex-wrap:wrap;">
  <button class="chip-btn ${state.cbtMode==='study'?'active':''}" onclick="state.cbtMode='study';renderCbtTab()">즉시 채점 모드</button>
  <button class="chip-btn ${exam?'active':''}" onclick="state.cbtMode='exam';renderCbtTab()">모의고사 모드</button>
@@ -11467,6 +11483,7 @@ function renderCbtTab() {
  <button class="chip-btn ${state.cbtSourceFilter==='all'?'active':''}" onclick="state.cbtSourceFilter='all';renderCbtTab()">전체 (${allQs.length})</button>
  <button class="chip-btn ${state.cbtSourceFilter==='expected'?'active':''}" onclick="state.cbtSourceFilter='expected';renderCbtTab()">✍️ 본문 확인 예상 (${expectedTotal})</button>
  <button class="chip-btn ${state.cbtSourceFilter==='review'?'active':''}" onclick="state.cbtSourceFilter='review';renderCbtTab()">📘 로빈스 리뷰북 (${reviewTotal})</button>
+ <button class="chip-btn ${state.cbtSourceFilter==='ksp'?'active':''}" onclick="state.cbtSourceFilter='ksp';renderCbtTab()">학회 자가평가 (${kspTotal})</button>
  </div>
  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
  <span style="font-size:11.5px;font-weight:800;color:var(--muted);">보관함:</span>
@@ -12410,7 +12427,7 @@ function srQRich(value){
   .replace(/&lt;&lt;([^<>\n]*?)&gt;&gt;/g,'$1');
 }
 function srQKey(qid,fromPack=false){
- const raw=String(qid??'').trim();
+ const raw=String(qid??'').trim().replace(/^PX:(?=RC4[_:-])/i,'');
  if(!raw||raw.length>240||/[\x00-\x1f]/.test(raw))return '';
  return 'q:'+(fromPack&&!/^(?:RC4[_:-]|PX:|Q\d{4,}$)/i.test(raw)?'PX:':'')+raw;
 }
@@ -12497,7 +12514,7 @@ function srQCard(q,id,chapter,wrong,bookmark){
  const details=srQDecode(q);
  if(!details||!id)return null;
  const {answers,opts}=details,sourceQid=id.slice(2),multi=answers.length>1;
- const type=sourceQid.startsWith('PX:')?'Robbins 예상':/^RC4[_:-]/i.test(sourceQid)?'Robbins Review':'CBT';
+ const type=/^(?:PX:)?KSP_/i.test(sourceQid)?'학회 자가평가':/^RC4[_:-]/i.test(sourceQid)?'Robbins Review':sourceQid.startsWith('PX:')?'직접 만든 예상문제':'CBT';
  const picked=[];
  const isCorrect=()=>!picked.length?null:picked.length===answers.length&&answers.every(a=>picked.includes(a));
  function draw(reveal){
@@ -12610,7 +12627,7 @@ async function srQuestionCards(packs=SR_STUDY?state.packs:[]){
  }
  function enter(q,id,chapter){
   if(!id||rows.has(id)||omit.has(id))return;
-  const boardKey=id.slice(2),link=boardKey.replace(/^PX:/,'');
+  const link=id.slice(2).replace(/^PX:/,''),boardKey=/^RC4[_:-]/i.test(link)?'PX:'+link:id.slice(2);
   const wrong=board.wrongNotes?.[boardKey]||reader.wrongNotes?.[link];
   const starred=boardBm.has(boardKey)||readerBm.has(link);
   const item=srQCard(q,id,chapter,wrong,starred);

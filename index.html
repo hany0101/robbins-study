@@ -9282,6 +9282,13 @@ async function resumeLastStudy() {
  }
 }
 
+function reviewQuestionHome(id) {
+ // Review IDs track book numbering, even after a clinical topic moves.
+ const q=String(id||'').toUpperCase().replace(/^(?:Q:)?(?:PX:)?/,'');
+ if(q==='RC4_CH14_Q44')return 'ch04';
+ if(q==='RC4_CH14_Q26'||q==='RC4_CH14_Q28')return 'ch08';
+ return '';
+}
 async function jumpToSavedQuestions(filterType) {
  // Find a pack containing wrongNotes or bookmarks; if none in loaded packs, open current pack CBT tab
  const targetMap = filterType === 'wrong' ? (progress.wrongNotes || {}) : (progress.bookmarks || {});
@@ -9302,7 +9309,7 @@ async function jumpToSavedQuestions(filterType) {
  // Infer chapter from qid like CH02_... or RC4_CH02_...
  const mCh = qids[0].match(/CH(\d{2})/i);
  if (mCh) {
-  const cid = 'ch' + mCh[1];
+  const cid = reviewQuestionHome(qids[0]) || 'ch' + mCh[1];
   await ensureChapterLoaded(cid);
   for (const p of state.packs) {
    if ((p.questions || []).some(q => targetMap[q.qid])) {
@@ -11693,6 +11700,8 @@ function decodeBoardLink(hash) {
  if (page!==null && page!=='' && (!pack || !/^\d{1,5}$/.test(page))) return null;
  const sig=params.get('sig');
  if (sig!==null && (!card || !/^\d{1,10}$/.test(sig) || Number(sig)>4294967295))return null;
+ const home=reviewQuestionHome(qid);
+ if(home)return {pack:'',card:'',sig:null,qid:qid.toUpperCase(),chapter:home,page:null};
  return {pack,card,sig:sig===null?null:Number(sig),qid:qid.toUpperCase(),chapter,page:page===null || page===''?null:Number(page)};
 }
 const boardStatus=document.getElementById('boardLinkStatus');
@@ -11743,6 +11752,7 @@ function boardTitleKey(title){
 // Old CBT tabs can send pre-update pack and card numbers. Consult the
 // same site's current destinations, retaining an explicit alternative.
 async function upgradeBoardLink(target){
+ if(reviewQuestionHome(target.qid))return target;
  const address=new URL('lecture-links.js?reader=4',CBT_SITE_URL);
  const revised=/^ch(?:1[6-9]|2[0-9])$/.test(target.chapter);
  if(!target.qid || (target.sig!=null && (!revised || currentReading?.cards[target.sig])) || location.origin!==address.origin)return target;
@@ -12223,7 +12233,7 @@ function srAbsent(packs,marks,records){
  const wanted=new Set(srMaskChapters(marks));
  for(const k of keys){
   const part=k.match(/^(?:q:)?(?:PX:)?(?:RC4[_:-])?ch(\d{1,2})\b|^(?:q:)?(?:PX:)?(?:RC4[_:-])?ch(\d{1,2})[_:-]/i);
-  if(part)wanted.add('ch'+(part[1]||part[2]).padStart(2,'0'));
+  if(part)wanted.add(reviewQuestionHome(k)||'ch'+(part[1]||part[2]).padStart(2,'0'));
  }
  return Array.from(wanted).filter(c=>/^ch\d{2}$/.test(c)&&(lacking.has(c)||!have.has(c)));
 }

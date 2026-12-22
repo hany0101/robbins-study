@@ -11377,7 +11377,45 @@ function submitCbtExam(fromBottom = false) {
  if (before !== undefined) box.scrollTop += (lastTop() ?? before) - before;
 }
 
-function renderCbtTab() {
+// Retain the selected option's vertical offset while the answer badges wrap
+// and while earlier plates finish loading. Yield to the next user gesture.
+let releaseCbtPosition=()=>{};
+function keepCbtPosition(box,choice){
+ const offset=()=>choice.getBoundingClientRect().top-box.getBoundingClientRect().top;
+ const before=offset();
+ let resting=box.scrollTop,active=true;
+ function release(){
+  active=false;
+  box.removeEventListener('load',align,true);
+  box.removeEventListener('scroll',onScroll);
+  for(const type of inputs)window.removeEventListener(type,release,true);
+  releaseCbtPosition=()=>{};
+ }
+ function onScroll(){
+  if(Math.abs(box.scrollTop-resting)>1)release();
+ }
+ function align(){
+  if(!active)return;
+  if(!choice.isConnected||!box.clientHeight)return release();
+  const delta=offset()-before;
+  if(Math.abs(delta)>.5)box.scrollTop+=delta;
+  resting=box.scrollTop;
+ }
+ const inputs=['pointerdown','touchmove','wheel','keydown','resize'];
+ for(const type of inputs)window.addEventListener(type,release,{capture:true,passive:true});
+ box.addEventListener('scroll',onScroll,{passive:true});
+ box.addEventListener('load',align,true);
+ releaseCbtPosition=release;
+ return align;
+}
+function mountCbtImages(root){
+ root.querySelectorAll('img[data-cbt-img]').forEach(imgEl => {
+  const fid = imgEl.getAttribute('data-cbt-img');
+  if (fid) loadDriveImage(imgEl, fid, { id: fid });
+ });
+}
+function renderCbtTab(changedQid,choiceNumber) {
+ releaseCbtPosition();
  const pack = getActivePack();
  const cbtBox = document.getElementById('cbtScroll');
  // A new section starts at its own toolbar, even after grading at the bottom.
@@ -11401,7 +11439,7 @@ function renderCbtTab() {
  state.activeCbtQid = qs[0].qid;
  }
 
- const cards = qs.map((q, idx) => {
+ const cardHtml = (q, idx) => {
  const isActCard = (q.qid === state.activeCbtQid);
  const attempt = state.cbtAttempts.get(cbtAttemptKey(pack, q));
  const picked = attempt?.picked;
@@ -11460,7 +11498,40 @@ function renderCbtTab() {
  ${quizExplanation(q)}
  ${expImgsHtml}
  </div>` : ''}</div>`;
- }).join('');
+ };
+
+ // A pick changes one card. Keep its image nodes, choices and neighbours mounted.
+ if(changedQid){
+  const index=qs.findIndex(q=>q.qid===changedQid);
+  const card=Array.from(cbtBox.querySelectorAll('.qcard[data-qid]')).find(el=>el.dataset.qid===changedQid);
+  if(index>=0 && card){
+   const choices=card.querySelectorAll(':scope > .q-opt');
+   const template=document.createElement('template');
+   template.innerHTML=cardHtml(qs[index],index);
+   const next=template.content.firstElementChild;
+   const incoming=next.querySelectorAll(':scope > .q-opt');
+   if(choices[choiceNumber-1] && choices.length===incoming.length){
+    const align=keepCbtPosition(cbtBox,choices[choiceNumber-1]);
+    card.firstElementChild.replaceWith(next.firstElementChild);
+    card.querySelector('.q-stem').replaceWith(next.querySelector('.q-stem'));
+    choices.forEach((el,i)=>{
+     el.className=incoming[i].className;
+     if(el.innerHTML!==incoming[i].innerHTML)el.innerHTML=incoming[i].innerHTML;
+    });
+    const explanation=next.querySelector(':scope > .q-exp');
+    if(explanation&&!card.querySelector(':scope > .q-exp')){
+     card.appendChild(explanation);
+     mountCbtImages(explanation);
+    }
+    const wrongCount=cbtBox.querySelector('[data-cbt-wrong-count]');
+    if(wrongCount)wrongCount.textContent=String(packWrongCnt);
+    align();
+    requestAnimationFrame(align);
+    return;
+   }
+  }
+ }
+ const cards=qs.map(cardHtml).join('');
 
  const emptyMsg = (state.cbtSourceFilter !== 'all' || state.cbtFilter !== 'all')
  ? `<div style="text-align:center;color:var(--muted);padding:28px 12px;">선택한 필터에 해당하는 문항이 없습니다.<br><button class="chip-btn" style="margin-top:10px;" onclick="state.cbtSourceFilter='all';state.cbtFilter='all';renderCbtTab()">↺ 전체 문항 보기 (${allQs.length}문항)</button></div>`
@@ -11488,17 +11559,14 @@ function renderCbtTab() {
  <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
  <span style="font-size:11.5px;font-weight:800;color:var(--muted);">보관함:</span>
  <button class="chip-btn ${state.cbtFilter==='all'?'active':''}" onclick="state.cbtFilter='all';renderCbtTab()">전체</button>
- <button class="chip-btn ${state.cbtFilter==='wrong'?'active':''}" onclick="state.cbtFilter='wrong';renderCbtTab()">📕 오답노트 (${packWrongCnt})</button>
+ <button class="chip-btn ${state.cbtFilter==='wrong'?'active':''}" onclick="state.cbtFilter='wrong';renderCbtTab()">📕 오답노트 (<span data-cbt-wrong-count>${packWrongCnt}</span>)</button>
  <button class="chip-btn ${state.cbtFilter==='bookmark'?'active':''}" onclick="state.cbtFilter='bookmark';renderCbtTab()">🔖 관심문항 (${packBmCnt})</button>
  </div>
  </div>
  </div>${cards || emptyMsg}
  ${canSubmit ? '<button type="button" class="chip-btn cbt-grade cbt-exam-submit" onclick="submitCbtExam(true)">정답 확인</button>' : ''}`;
 
- cbtBox.querySelectorAll('img[data-cbt-img]').forEach(imgEl => {
- const fid = imgEl.getAttribute('data-cbt-img');
- if (fid) loadDriveImage(imgEl, fid, { id: fid });
- });
+ mountCbtImages(cbtBox);
 }
 function pickCbtOption(qid, num) {
  const pack = getActivePack();
@@ -11511,7 +11579,7 @@ function pickCbtOption(qid, num) {
   recordCbtMiss(qid);
   saveLocalState(true);
  }
- renderCbtTab();
+ renderCbtTab(qid,num);
 }
 function clearWrongNote(qid) { delete progress.wrongNotes[qid]; saveLocalState(true); renderCbtTab(); }
 function toggleBookmark(qid) {

@@ -3730,7 +3730,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 <script src="./reading-16-21.js"></script>
 <script src="./reading-22-29.js?v=4"></script>
-<script src="./section-tree.js?v=7"></script>
+<script src="./section-tree.js?v=8"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -7111,7 +7111,7 @@ function examFragment(c,part,exam) {
 const pageCache = new WeakMap();
 function bookRow(c) {
  const key=boardTitleKey(c.title);
- const row=(typeof printCards!=='undefined' && /^ch0[1-9]_/.test(c.cardId) && printCards[key])||bookCards[key];
+ const row=(typeof printCards!=='undefined' && /^ch(?:0[1-9]|1[0-8])_/.test(c.cardId) && printCards[key])||bookCards[key];
  if (!row) return null;
  if (typeof row === 'number') return [row,'b'];
  if (row[4] != null && row[4] !== boardTitleKey([...(c.explanationParagraphs||[]),c.translationKo||''].join('\n'))) return null;
@@ -8290,6 +8290,9 @@ function titleNode(m){
 function inlineLabel(m){
  return `<span class="${markClass(m)} inserted" role="heading" aria-level="${markLevel(m)}" aria-label="${attrText(m.label)}"></span>`;
 }
+function printParasiteName(body,pieces){
+ return pieces.some(p=>/^ch17_p26_c0[12]$/.test(p.c.cardId))?body.replaceAll('Necator duodenale','Necator americanus'):body;
+}
 function bookBody(page){
  const out=[];
  const title=pageSubject(page);
@@ -8328,7 +8331,7 @@ function bookBody(page){
   }
  }
  close();
- return out.join('');
+ return printParasiteName(out.join(''),page.pieces);
 }
 function bookOriginal({c,offset,endOffset,paras,continuation},plain=false){
  const raw=c.translationKo||'', type=paras[0]?.kind;
@@ -8367,13 +8370,14 @@ function originalTopic(pieces,pack) {
   const {c}=piece;
   // The table legend before the next heading belongs to the peptic ulcer table.
   const legend='NSAIDs, Nonsteroidal antiinflammatory drugs; PUD, peptic ulcer disease.';
-  const follows=c.cardId==='ch17_p12_c02' && pack.cards[piece.i+1]?.translationKo?.startsWith(legend);
+  const note=c.cardId==='ch17_p12_c02' && state.packs.find(p=>p.packOrder===1712)?.cards?.[2];
+  const follows=note?.translationKo?.startsWith(legend);
   const skip=c.cardId==='ch17_p12_c03' && c.translationKo.startsWith(legend) && !piece.offset;
   out.push(bookOriginal(skip?{...piece,offset:legend.length+2}:piece,true));
-  if(follows)out.push(bookOriginal({c:pack.cards[piece.i+1],offset:0,endOffset:legend.length,paras:[]},true));
+  if(follows)out.push(bookOriginal({c:note,offset:0,endOffset:legend.length,paras:[]},true));
  }
  if(box)out.push('</div></section>');
- return out.join('');
+ return printParasiteName(out.join(''),pieces);
 }
 function renderBookPage(pack,review){
  const {pages}=bookPages(pack), page=activeBookPage(pack);

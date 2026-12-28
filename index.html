@@ -3730,7 +3730,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 <script src="./reading-16-21.js"></script>
 <script src="./reading-22-29.js?v=4"></script>
-<script src="./section-tree.js?v=4"></script>
+<script src="./section-tree.js?v=5"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -7143,7 +7143,7 @@ function bookPages(pack) {
    const [pi,start,offset,id]=bounds[part], [endPi,end,endOffset]=bounds[part+1];
    let page=pages.at(-1);
    if(!id || page?.id!==id){
-    page={id,title:bookTopics[id]||c.title||c.section||'본문',pieces:[],at:pages.length};
+    page={id,title:(pack._coords && !part && sectionPageNames[c.cardId])||bookTopics[id]||c.title||c.section||'본문',pieces:[],at:pages.length};
     pages.push(page);
    }
    const paras=[];
@@ -8579,34 +8579,39 @@ function readerLayout(){
  const chapters={}, positions=new Map(), views=new Map();
  const raw=new Map(state.packs.map(p=>[p.packId,p]));
  for(const [cid,metas] of Object.entries(getUploadedChaptersMap())){
-  chapters[cid]=applySectionNumbers(readingSections(metas));
+  const rows=readingSections(metas);
+  chapters[cid]=applySectionNumbers(typeof projectSections==='function'?projectSections(metas,rows,raw):rows);
   for(const group of chapters[cid]){
+   if(group._coords)indexReaderSection(positions,group);
    let offset=0;
-   for(const m of group.members){
+   if(!group._coords)for(const m of group.members){
     positions.set(m.packId,{group,offset});
     offset+=Number(m.cardCount)||0;
    }
-   if(group.members.length>1){
+   if(group._coords || group.members.length>1){
     const p=view(group.packId);
-    if(p){group.figCount=Object.keys(p.figures).length;group.bqCount=Object.keys(p.boardQuestions).length;}
+    if(p){group.qCount=p.questions?.length||0;group.figCount=Object.keys(p.figures).length;group.bqCount=Object.keys(p.boardQuestions).length;}
    }
   }
  }
- function view(id){
-  const g=positions.get(id)?.group;
+ function view(id,page=0){
+  const entry=positions.get(id);
+  const g=(entry?.index?.[page]||entry)?.group;
   if(!g)return raw.get(id);
   if(views.has(g.packId))return views.get(g.packId);
-  const src=g.members.map(m=>raw.get(m.packId));
+  let src=g.members.map(m=>raw.get(m.packId));
   if(src.some((p,i)=>!p || revisionOf(p)!==String(g.members[i].updated??'') || !validSection(p,g.members[i])))return null;
-  const base=src[0], pack={...base,partTitle:g.partTitle,sources:src,sectionNumber:g.number};
+  if(g._coords)src=src.map(p=>sliceReaderPack(p,g));
+  const pack={...src[0],packId:g.packId,packOrder:g.packOrder,_coords:g._coords,readerBranch:g.readerBranch,
+   partTitle:g.partTitle,sources:src,sectionNumber:g.number};
   if(src.length>1){
    for(const name of ['cards','questions','summaryCards','ddxSets'])pack[name]=src.flatMap(p=>p[name]||[]);
    pack.boardQuestions=Object.assign({},...src.map(p=>p.boardQuestions||{}));
    pack.figures=Object.assign({},...src.map(p=>p.figures||{}));
-   if(g.members[0].packOrder===2107 && /Gleason|Grade Group/i.test(pack.figures['table-21-7']?.title||'')){
-    // This prostate table is still available in the prostate section.
-    delete pack.figures['table-21-7'];
-   }
+  }
+  if(g.packOrder===2107 && /Gleason|Grade Group/i.test(pack.figures?.['table-21-7']?.title||'')){
+   pack.figures={...pack.figures};
+   delete pack.figures['table-21-7'];
   }
   views.set(g.packId,pack);
   return pack;
@@ -8614,10 +8619,15 @@ function readerLayout(){
  return readerLayoutCache={data:state.packs,meta:state.packsMeta,chapters,positions,view};
 }
 function readingPosition(id,page=0){
- const pos=readerLayout().positions.get(id);
+ const entry=readerLayout().positions.get(id), pos=entry?.index?.[page]||entry;
  return {packId:pos?.group.packId||id,pageIndex:(Number(page)||0)+(pos?.offset||0),title:pos?.group.partTitle};
 }
+function readerSourceId(id){return id?.replace(/~\d+$/,'');}
 function sourcePosition(pack,page){
+ if(pack._coords){
+  const [m,pageIndex]=pack._coords[page]||pack._coords[0];
+  return {packId:m.packId,pageIndex};
+ }
  for(const p of pack.sources||[pack]){
   if(page < (p.cards||[]).length)return {packId:p.packId,pageIndex:page};
   page-=(p.cards||[]).length;
@@ -8664,7 +8674,7 @@ function getUploadedChaptersMap() {
 function cacheLocalChapter(list) {
  try {
   if (!list.length) { localStorage.removeItem(LS_PACKS); return; }
-  const active = list.find(p => p.packId === state.activePackId) || list[0];
+  const active = list.find(p => p.packId === readerSourceId(state.activePackId)) || list[0];
   localStorage.setItem(LS_PACKS, JSON.stringify(list.filter(p => chapterOf(p) === chapterOf(active))));
  } catch (_) { try { localStorage.removeItem(LS_PACKS); } catch (_) {} }
 }
@@ -8704,7 +8714,7 @@ function mergePacks(newPacks, silentPreservePos = false, replaceAll = false, rep
  }
  migrateSplitBlockAnnotations();
 
- if (!state.activePackId || state.activePackId === 'starter_guide' || !map[state.activePackId]) {
+ if (!state.activePackId || state.activePackId === 'starter_guide' || !map[readerSourceId(state.activePackId)]) {
   // Try resolving by lastPosition cardId first if pack was split
   const resolved = findPositionFromProgress();
   if (resolved) {
@@ -8712,7 +8722,7 @@ function mergePacks(newPacks, silentPreservePos = false, replaceAll = false, rep
    state.activePackId = dest.packId;
    state.activePageIndex = dest.pageIndex;
   } else {
-   state.activePackId = state.packs[0].packId;
+   state.activePackId = readingPosition(state.packs[0].packId).packId;
    state.activePageIndex = 0;
   }
  }
@@ -9091,14 +9101,14 @@ async function loadChapterSections(cid,metas,url,valid) {
   }
   if(!fresh || !chapterMatches(cid,getUploadedChaptersMap()[cid],fresh))return 'mismatch';
   // Resolve position after the request, since the reader might have navigated.
-  const visible=getActivePack(),activeId=state.activePackId;
+  const visible=getActivePack();
   if(state.activeView==='study' && chapterOf(visible)===cid){
    const card=visible.cards?.[state.activePageIndex];
    const moved=card?.cardId && fresh.find(p=>p.cards.some(c=>c.cardId===card.cardId && c.title===card.title));
    const link=incomingBoardLink?.target;
    const ref=link?.chapter===cid ? boardReference(fresh,link) : null;
-   const target=moved || fresh.find(p=>p.packId===activeId) || fresh[0];
    const loc=sourcePosition(visible,state.activePageIndex);
+   const target=moved || fresh.find(p=>p.packId===loc.packId) || fresh[0];
    const dest=ref?.i>=0 ? readingPosition(ref.p.packId,ref.i) :
     readingPosition(target.packId,moved?target.cards.findIndex(c=>c.cardId===card.cardId && c.title===card.title):
     target.packId===loc.packId?Math.min(loc.pageIndex,Math.max(0,target.cards.length-1)):0);
@@ -9111,10 +9121,12 @@ async function loadChapterSections(cid,metas,url,valid) {
 }
 
 function sectionChapter(id,hint) {
+ id=readerSourceId(id);
  const m = state.packsMeta.find(p=>p.packId===id);
  return m ? chapterOf(m) : String(hint || chapterOf(state.packs.find(p=>p.packId===id) || {packId:id})).toLowerCase();
 }
 async function requireSection(id,cid,ticket=sectionIntent) {
+ id=readerSourceId(id);
  if (id==='starter_guide')return state.packs.includes(STARTER_PACK);
  const account=userEpoch, epoch=packCacheEpoch, url=getEffectiveApiUrl();
  const current=()=>ticket===sectionIntent && account===userEpoch && epoch===packCacheEpoch && url===getEffectiveApiUrl();
@@ -9150,16 +9162,16 @@ async function openPackFromNav(packId, pageIdx = 0, targetTab = 'lecture', chapt
 }
 
 async function selectPack(packId, pageIdx = 0, userInitiated = false, stayOnHome = false, recap=false, piece=0) {
- const cid = sectionChapter(packId);
- if (packId !== 'starter_guide' && !chapterMatches(cid,getUploadedChaptersMap()[cid],state.packs,packId)) {
+ const cid = sectionChapter(packId), source=readerSourceId(packId);
+ if (packId !== 'starter_guide' && !chapterMatches(cid,getUploadedChaptersMap()[cid],state.packs,source)) {
   if (!await requireSection(packId,cid)) return;
  }
- if (!state.packs.some(p=>p.packId===packId)) return;
+ if (!state.packs.some(p=>p.packId===source)) return;
  invalidateSummaryRequest();
  state.chapterSummaryId=null;
  state.recapPackId=null;
  exitAllEditModes();
- const found = state.packs.find(p => p.packId === packId);
+ const found = state.packs.find(p => p.packId === source);
  if (found) {
   const dest=readingPosition(packId,pageIdx);
   state.activePackId=dest.packId;
@@ -9226,7 +9238,7 @@ async function stepPage(delta) {
  if (!target) return;
  const page=state.activePageIndex;
  if (!await requireSection(target.packId,chapterOf(target))) return;
- if (state.activePackId!==pack.packId || state.activePageIndex!==page || activeBookPage()!==from ||
+ if (state.activePackId!==pack.packId || state.activePageIndex!==page || activeBookPage()?.at!==from.at ||
      state.activeView!=='study' || state.activeStudyTab!=='lecture' || inSectionReview(pack)!==review) return;
  const other=readerLayout().view(target.packId);
  if (!other) { showToast('절을 불러올 수 없습니다. 연결을 확인해 주세요.'); return; }
@@ -9289,6 +9301,10 @@ function reviewQuestionHome(id) {
  if(q==='RC4_CH14_Q26'||q==='RC4_CH14_Q28')return 'ch08';
  return '';
 }
+function savedQuestionIndex(p,map){
+ const id=p.questions.find(q=>map[q.qid])?.cardId;
+ return Math.max(0,p.cards.findIndex(c=>c.cardId===id));
+}
 async function jumpToSavedQuestions(filterType) {
  // Find a pack containing wrongNotes or bookmarks; if none in loaded packs, open current pack CBT tab
  const targetMap = filterType === 'wrong' ? (progress.wrongNotes || {}) : (progress.bookmarks || {});
@@ -9302,7 +9318,7 @@ async function jumpToSavedQuestions(filterType) {
   if ((p.questions || []).some(q => targetMap[q.qid])) {
    state.cbtSourceFilter = 'all';
    state.cbtFilter = filterType;
-   await openPackFromNav(p.packId, 0, 'cbt', p.chapterId);
+   await openPackFromNav(p.packId,savedQuestionIndex(p,targetMap),'cbt',p.chapterId);
    return;
   }
  }
@@ -9315,7 +9331,7 @@ async function jumpToSavedQuestions(filterType) {
    if ((p.questions || []).some(q => targetMap[q.qid])) {
     state.cbtSourceFilter = 'all';
     state.cbtFilter = filterType;
-    await openPackFromNav(p.packId, 0, 'cbt', p.chapterId);
+    await openPackFromNav(p.packId,savedQuestionIndex(p,targetMap),'cbt',p.chapterId);
     return;
    }
   }
@@ -9383,7 +9399,7 @@ function renderHomeView(anchorId = '') {
 
  // Resume banner info
  const saved = findPositionFromProgress();
- const res = saved && {...saved,...readingPosition(saved.packId,saved.pageIndex),pack:readerLayout().view(saved.packId)||saved.pack};
+ const res = saved && {...saved,...readingPosition(saved.packId,saved.pageIndex),pack:readerLayout().view(saved.packId,saved.pageIndex)||saved.pack};
  const lp = progress.lastPosition;
  let resumeMainTxt = '첫 단원(Ch 01)부터 학습을 시작해 보세요!';
  let resumeSubTxt = uploadedChIds.length
@@ -9438,7 +9454,7 @@ function renderHomeView(anchorId = '') {
     </div>
     <div class="home-sec-actions" onclick="event.stopPropagation()">
      <button class="mini-tab-btn" onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'summary', '${escapeHtml(selCh)}')" title="핵심 요약 바로가기">요약</button>
-     <button class="mini-tab-btn" onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'cbt', '${escapeHtml(selCh)}')" title="예상·리뷰 문제 바로가기">문제</button>
+     <button class="mini-tab-btn" ${m._coords && !m.qCount?'disabled':''} onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'cbt', '${escapeHtml(selCh)}')" title="예상·리뷰 문제 바로가기">${m._coords && !m.qCount?'문항 없음':'문제'}</button>
     </div>
    </div>`;
   });
@@ -9573,7 +9589,7 @@ function openTocDrawer() {
  const pack = getActivePack();
  const chMap = getUploadedChaptersMap();
  if(state.activeView==='study' && pack?.chapterId){
-  const branch=window.readerTreeIndex?.outline[pack.packOrder];
+  const branch=treeInfo(pack);
   if(branch)readerBranches.set('toc-'+pack.chapterId+'-'+branch[0],true);
  }
  const curCh = (state.activeView==='home' && state.homeSelectedChId && chMap[state.homeSelectedChId]) ?
@@ -9771,7 +9787,7 @@ function renderTocDrawer() {
     </div>
     <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;" onclick="event.stopPropagation()">
      <button class="mini-tab-btn" onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'summary', '${escapeHtml(state.tocSelectedChId)}')">요약</button>
-     <button class="mini-tab-btn" onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'cbt', '${escapeHtml(state.tocSelectedChId)}')">문제</button>
+     <button class="mini-tab-btn" ${m._coords && !m.qCount?'disabled':''} onclick="openPackFromNav('${escapeHtml(m.packId)}', 0, 'cbt', '${escapeHtml(state.tocSelectedChId)}')">${m._coords && !m.qCount?'문항 없음':'문제'}</button>
      ${outline.length ? `<button class="mini-tab-btn" onclick="toggleTocPackExpand('${escapeHtml(m.packId)}', event)">문단 ${isExpanded ? '▴' : '▾'}</button>` : ''}
     </div>
    </div>
@@ -11081,6 +11097,7 @@ function coreSummaryContent(pack) {
  </div>`;
  }).join('');
 
+ if (!cardsHtml && !preDdxHtml && pack._coords && reviewRows(pack).length)return paragraphSummary(pack);
  if (!cardsHtml && !preDdxHtml)return '<p class="empty-summary">이 절에 등록된 핵심 요약과 비교표가 없습니다.</p>';
  return preDdxHtml+(cardsHtml?`<div class="grid-cards">${cardsHtml}</div>`:'');
 }
@@ -11174,7 +11191,7 @@ function showSourceTextOnPhone() {
 }
 function openSummarySource(packId) {
  showSourceTextOnPhone();
- const target=state.packs.find(p=>p.packId===packId);
+ const target=readerLayout().view(packId);
  if(!target)return;
  const idx=state.activePackId===packId?state.activePageIndex:0;
  openPackFromNav(packId,idx,'lecture',chapterOf(target));
@@ -11976,7 +11993,7 @@ async function bootAppAfterUnlock() {
   state.packs = [STARTER_PACK];
  }
 
- state.activePackId = state.packs[0].packId;
+ state.activePackId = readingPosition(state.packs[0].packId).packId;
  state.activeView = 'home'; // Open clean Home Dashboard first!
  initInkCanvas();
  initTextBrushEngine();

@@ -3730,7 +3730,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 <script src="./reading-16-21.js"></script>
 <script src="./reading-22-29.js?v=4"></script>
-<script src="./section-tree.js?v=5"></script>
+<script src="./section-tree.js?v=6"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -7092,15 +7092,12 @@ const bookCards={
 794305618:[836,"m"],973474249:[836,"c"]
 };
 
-// Reading pages are projections of source cards. No cached objects, annotation
-// keys, test links or progress IDs are renumbered when page boundaries change.
 const currentReading = window.robbinsReading16;
 if(currentReading){
  Object.assign(bookTopics,currentReading.topics);
  Object.assign(bookCards,currentReading.cards);
 }
-// Some exam callouts compare two entities in independent parts of the same card.
-// Keep the original annotation offsets even when the two parts appear separately.
+if(typeof printTopics!=='undefined')Object.assign(bookTopics,printTopics);
 function examFragment(c,part,exam) {
  const text=c.examSummary||'';
  const cut=currentReading?.examCuts[boardTitleKey(c.title)];
@@ -7113,10 +7110,10 @@ function examFragment(c,part,exam) {
 }
 const pageCache = new WeakMap();
 function bookRow(c) {
- const row = bookCards[boardTitleKey(c.title)];
+ const key=boardTitleKey(c.title);
+ const row=(typeof printCards!=='undefined' && /^ch0[1-9]_/.test(c.cardId) && printCards[key])||bookCards[key];
  if (!row) return null;
  if (typeof row === 'number') return [row,'b'];
- // Sub-card offsets are valid for one revision of both languages only.
  if (row[4] != null && row[4] !== boardTitleKey([...(c.explanationParagraphs||[]),c.translationKo||''].join('\n'))) return null;
  return row;
 }
@@ -7159,6 +7156,7 @@ function bookPages(pack) {
    index[i].push(page.at);
   }
  });
+ if(typeof printedPieces==='function')printedPieces(pack,pages);
  const result={pages,index,enabled:enabled && pages.some(p=>p.id)};
  pageCache.set(cards,result);
  return result;
@@ -8332,12 +8330,11 @@ function bookBody(page){
  close();
  return out.join('');
 }
-function bookOriginal({c,offset,endOffset,paras},plain=false){
+function bookOriginal({c,offset,endOffset,paras,continuation},plain=false){
  const raw=c.translationKo||'', type=paras[0]?.kind;
  const key=attrText(c.cardId);
  const format=s=>formatBodyHtml(s).replace(/(\S[ \t]+)(?=•[ \t])/g,'$1<br>');
  let prefix='',formatted='',pos=offset;
- // The original subheading is already the green panel title in this source.
  if(type==='m' && raw.slice(pos).startsWith('MORPHOLOGY ')) {
   pos+='MORPHOLOGY '.length;
   offset=pos;
@@ -8349,11 +8346,10 @@ function bookOriginal({c,offset,endOffset,paras},plain=false){
   pos=m.end;
   if(m.start===m.end){formatted+=inlineLabel(m);continue;}
   if(m.style!=='r')while(pos<endOffset && /\s/.test(raw[pos]))pos++;
-  // Existing labels retain their text nodes for selection and highlights.
   formatted+=`<span class="${markClass(m)} original" role="heading" aria-level="${markLevel(m)}">${format(raw.slice(m.start,pos))}</span>`;
  }
  formatted+=format(raw.slice(pos,endOffset));
- const block=prefix+`<div data-ann-block="c:${key}:trans" data-origin="${originalOffset(raw,offset)}">${formatted}</div>`;
+ const block=prefix+`<div data-ann-block="c:${key}:trans" data-origin="${originalOffset(raw,offset)}">${formatted}</div>`+(continuation?bookOriginal(continuation,true):'');
  return plain===true ? block : type==='m'||type==='k' ? `<section class="book-panel book-${type}"><h3>${type==='m'?'Morphology':'Key Concepts'}</h3><div>${block}</div></section>` : block;
 }
 
@@ -8438,7 +8434,7 @@ function reviewRows(pack) {
   });
   if (points.length) rows.push({card,index,points});
  });
- return rows;
+ return typeof printedSummary==='function'?printedSummary(pack,rows):rows;
 }
 function inSectionReview(pack=getActivePack()) {
  return !!(pack && state.recapPackId && state.recapPackId===pack.packId);
@@ -9302,11 +9298,11 @@ function reviewQuestionHome(id) {
  return '';
 }
 function savedQuestionIndex(p,map){
- const id=p.questions.find(q=>map[q.qid])?.cardId;
+ const q=p.questions.find(q=>map[q.qid]);
+ const id=typeof printedQuestionCard==='function'?printedQuestionCard(p,q):q?.cardId;
  return Math.max(0,p.cards.findIndex(c=>c.cardId===id));
 }
 async function jumpToSavedQuestions(filterType) {
- // Find a pack containing wrongNotes or bookmarks; if none in loaded packs, open current pack CBT tab
  const targetMap = filterType === 'wrong' ? (progress.wrongNotes || {}) : (progress.bookmarks || {});
  const qids = Object.keys(targetMap).filter(k => targetMap[k]);
  if (!qids.length) {
@@ -11801,11 +11797,13 @@ function boardFailure(request){
  boardNotice(request,'단원 자료를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
 }
 function boardReference(chapterPacks,target) {
+ if(typeof vitaminQuestion==='function' && vitaminQuestion(target.qid)){
+  const p=chapterPacks.find(p=>p.packOrder===915 && vitaminBoundary(p.cards));
+  if(p)return {p,i:3};
+ }
  const preferred=chapterPacks.find(p=>p.packId===target.pack);
  const ordered=preferred ? [preferred,...chapterPacks.filter(p=>p!==preferred)] : chapterPacks;
  const valid=(p,i)=>p && Array.isArray(p.cards) && i>=0 && i<p.cards.length;
- // Never accept a recycled number in another pack. A unique title can
- // follow a moved paragraph. Otherwise use this question's own references.
  if (target.card) {
   const candidates=target.pack ? (preferred?[preferred]:[]) : ordered;
   for (const p of candidates) {
@@ -11892,8 +11890,6 @@ async function resolveBoardLink(cachedOnly=false) {
   const inChapter=()=>state.packs.filter(p=>p.packId!=='starter_guide' && chapterOf(p)===chapter);
   let packs=inChapter();
   let {p,i}=boardReference(packs,target);
-  // Only preview an exact, verified hit. Keep the request alive until the
-  // catalog and the selected chapter are current, even if a preview opened.
   if(cachedOnly && (!chapterMatches(chapter,metas) || i<0 || target.sig==null ||
     p.packId!==target.pack || p.cards[i].cardId!==target.card ||
     boardTitleKey(p.cards[i].title)!==target.sig))return;

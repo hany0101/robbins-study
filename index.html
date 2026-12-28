@@ -3730,7 +3730,7 @@ button.sr-qpin[aria-pressed=true]{color:var(--bc-nav);border-color:var(--bc-edge
 
 <script src="./reading-16-21.js"></script>
 <script src="./reading-22-29.js?v=4"></script>
-<script src="./section-tree.js?v=8"></script>
+<script src="./section-tree.js?v=9"></script>
 <script>
 // These are browser preferences. They are independent of logins and study data.
 (function setupReadingSettings(){
@@ -7111,7 +7111,7 @@ function examFragment(c,part,exam) {
 const pageCache = new WeakMap();
 function bookRow(c) {
  const key=boardTitleKey(c.title);
- const row=(typeof printCards!=='undefined' && /^ch(?:0[1-9]|1[0-8])_/.test(c.cardId) && printCards[key])||bookCards[key];
+ const row=(typeof printCards!=='undefined' && /^ch(?:0[1-9]|1[0-9]|2[0-6])_/.test(c.cardId) && printCards[key])||bookCards[key];
  if (!row) return null;
  if (typeof row === 'number') return [row,'b'];
  if (row[4] != null && row[4] !== boardTitleKey([...(c.explanationParagraphs||[]),c.translationKo||''].join('\n'))) return null;
@@ -8352,6 +8352,7 @@ function bookOriginal({c,offset,endOffset,paras,continuation},plain=false){
   formatted+=`<span class="${markClass(m)} original" role="heading" aria-level="${markLevel(m)}">${format(raw.slice(m.start,pos))}</span>`;
  }
  formatted+=format(raw.slice(pos,endOffset));
+ if(c.cardId==='ch22_p07_c05' && raw.includes('The rates of progression\n\nnoma,'))prefix+='<p class="meta-row">SIL과 Cervical Carcinoma 사이의 영문 원문 일부가 누락되어 있습니다.</p>';
  const block=prefix+`<div data-ann-block="c:${key}:trans" data-origin="${originalOffset(raw,offset)}">${formatted}</div>`+(continuation?bookOriginal(continuation,true):'');
  return plain===true ? block : type==='m'||type==='k' ? `<section class="book-panel book-${type}"><h3>${type==='m'?'Morphology':'Key Concepts'}</h3><div>${block}</div></section>` : block;
 }
